@@ -32,6 +32,12 @@ public interface ITenantMembershipAdminService
         Guid targetMembershipId,
         string reason,
         CancellationToken cancellationToken = default);
+
+    Task<TenantMembershipResult> AssignRoleAsync(
+        Guid targetMembershipId,
+        TenantMembershipRole newRole,
+        string reason,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record TenantMembershipListResult(
