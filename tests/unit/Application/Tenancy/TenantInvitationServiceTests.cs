@@ -7,13 +7,23 @@ using MaintenX.Api.Application.Tenancy.Services;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Security.Claims;
 using Xunit;
 
 public class TenantInvitationServiceTests
 {
+    private sealed class StubAuthService : IAuthenticationService
+    {
+        public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme) => Task.FromResult(AuthenticateResult.NoResult());
+        public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignInAsync(HttpContext context, string? scheme, ClaimsPrincipal principal, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+    }
     private static MaintenXDbContext CreateUnusedContext()
     {
         var options = new DbContextOptionsBuilder<MaintenXDbContext>()
@@ -44,6 +54,8 @@ public class TenantInvitationServiceTests
         var service = new TenantInvitationService(
             CreateUnusedContext(),
             evaluator,
+            new HttpContextAccessor(),
+            new StubAuthService(),
             TimeProvider.System,
             NullLogger<TenantInvitationService>.Instance);
 
@@ -65,6 +77,8 @@ public class TenantInvitationServiceTests
         var service = new TenantInvitationService(
             CreateUnusedContext(),
             evaluator,
+            new HttpContextAccessor(),
+            new StubAuthService(),
             TimeProvider.System,
             NullLogger<TenantInvitationService>.Instance);
 
@@ -84,6 +98,8 @@ public class TenantInvitationServiceTests
         var service = new TenantInvitationService(
             CreateUnusedContext(),
             evaluator,
+            new HttpContextAccessor(),
+            new StubAuthService(),
             TimeProvider.System,
             NullLogger<TenantInvitationService>.Instance);
 
