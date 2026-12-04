@@ -56,6 +56,7 @@ public static class TenancyServiceExtensions
 
         // 7. Tenancy HTTP Presentation Module
         services.AddSingleton<IModule, TenancyModule>();
+        services.AddSingleton<IModule, TenantMembershipModule>();
 
         return services;
     }
