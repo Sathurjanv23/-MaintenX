@@ -37,6 +37,11 @@ public class MaintenXDbContext : DbContext
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
 
     /// <summary>
+    /// Tenant membership invitations database set.
+    /// </summary>
+    public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
+
+    /// <summary>
     /// Authentication users identity database set.
     /// </summary>
     public DbSet<User> Users => Set<User>();
