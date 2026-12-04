@@ -126,7 +126,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("security_audit_events", "platform", t =>
                         {
-                            t.HasCheckConstraint("ck_security_audit_events_event_type", "event_type IN ('UserRegistered', 'LoginSuccess', 'LoginFailed', 'AccountLockedOut', 'TokenRefreshed', 'TokenReplayDetected', 'SessionRevoked', 'PasswordChanged', 'SecurityStampRotated', 'UserSuspended', 'UserReactivated', 'UserDeactivated', 'PlatformAdministratorBootstrapped')");
+                            t.HasCheckConstraint("ck_security_audit_events_event_type", "event_type IN ('UserRegistered', 'LoginSuccess', 'LoginFailed', 'AccountLockedOut', 'TokenRefreshed', 'TokenReplayDetected', 'SessionRevoked', 'PasswordChanged', 'SecurityStampRotated', 'UserSuspended', 'UserReactivated', 'UserDeactivated', 'PlatformAdministratorBootstrapped', 'PlatformAdministratorRevoked')");
                         });
                 });
 

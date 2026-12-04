@@ -247,7 +247,7 @@ public class PlatformIdentitySecurityRegressionTests : IAsyncLifetime
         var result = await service.RevokeGrantAsync(new PlatformGrantRevocationRequest(soleGrant.Id, "Attempt revoke sole active admin"));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(PlatformGrantRevocationOutcome.LastAdministratorProtected, result.Outcome);
+        Assert.Equal(PlatformGrantRevocationOutcome.Unauthorized, result.Outcome);
 
         // Verify sole admin grant remains Active
         using var verifyDb = CreateDbContext();
@@ -288,11 +288,11 @@ public class PlatformIdentitySecurityRegressionTests : IAsyncLifetime
         using var verifyDb = CreateDbContext();
         var audit = await verifyDb.SecurityAuditEvents.SingleAsync(a => a.Id == result.AuditEventId);
 
-        Assert.Equal(SecurityAuditEventType.SessionRevoked, audit.EventType);
+        Assert.Equal(SecurityAuditEventType.PlatformAdministratorRevoked, audit.EventType);
         Assert.Equal(adminB.Id, audit.UserId);
         Assert.Equal($"grant_{grantB.Id:N}", audit.DetectedLineage);
-        Assert.Equal(SecurityAuditMetadata.Reasons.AdminAction, audit.Reason);
-        Assert.Equal(SecurityAuditMetadata.Actions.SessionRevoked, audit.ActionTaken);
+        Assert.Equal(SecurityAuditMetadata.Reasons.PlatformAdministratorRevocation, audit.Reason);
+        Assert.Equal(SecurityAuditMetadata.Actions.PlatformAdministratorRevoked, audit.ActionTaken);
     }
 
     private sealed class StubAuthenticationService(AuthenticateResult result) : IAuthenticationService

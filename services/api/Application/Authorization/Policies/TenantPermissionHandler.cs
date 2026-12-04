@@ -1,51 +1,42 @@
 namespace MaintenX.Api.Application.Authorization.Policies;
 
-using MaintenX.Api.Application.Tenancy.Context;
-using MaintenX.Api.Domain.Authorization;
+using MaintenX.Api.Application.Authorization.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Server-side authorization handler evaluating <see cref="TenantPermissionRequirement"/>
-/// against the verified active tenant context in <see cref="ITenantContextAccessor"/>.
-/// Guarantees that ordinary actors possess the required tenant role privilege,
-/// while administrative bypass contexts are respected if established by a verified platform administrator.
+/// against <see cref="ITenantPermissionEvaluator"/>.
+/// Enforces fail-closed, database-backed evaluation of genuine active membership,
+/// user account eligibility, session validity, and tenant role permissions.
 /// </summary>
 public sealed class TenantPermissionHandler : AuthorizationHandler<TenantPermissionRequirement>
 {
-    private readonly ITenantContextAccessor _tenantContextAccessor;
+    private readonly ITenantPermissionEvaluator _tenantPermissionEvaluator;
     private readonly ILogger<TenantPermissionHandler> _logger;
 
     public TenantPermissionHandler(
-        ITenantContextAccessor tenantContextAccessor,
+        ITenantPermissionEvaluator tenantPermissionEvaluator,
         ILogger<TenantPermissionHandler> logger)
     {
-        _tenantContextAccessor = tenantContextAccessor ?? throw new ArgumentNullException(nameof(tenantContextAccessor));
+        _tenantPermissionEvaluator = tenantPermissionEvaluator ?? throw new ArgumentNullException(nameof(tenantPermissionEvaluator));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    protected override Task HandleRequirementAsync(
+    protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         TenantPermissionRequirement requirement)
     {
-        var currentContext = _tenantContextAccessor.Current;
-        if (currentContext is null)
-        {
-            _logger.LogWarning("Tenant authorization denied for permission {Permission}: no active verified tenant context.",
-                requirement.Permission.Value);
-            return Task.CompletedTask;
-        }
-
-        if (TenantRolePermissionMap.HasPermission(currentContext.Role, requirement.Permission))
+        var result = await _tenantPermissionEvaluator.EvaluateAsync(requirement.Permission);
+        if (result.IsAllowed)
         {
             context.Succeed(requirement);
         }
         else
         {
-            _logger.LogWarning("Tenant authorization denied for permission {Permission}: Role {Role} in Tenant {TenantId} lacks required privilege.",
-                requirement.Permission.Value, currentContext.Role, currentContext.TenantId);
+            _logger.LogWarning(
+                "Tenant authorization denied for permission {Permission}. Reason: {Reason}",
+                requirement.Permission.Value, result.DenialReason);
         }
-
-        return Task.CompletedTask;
     }
 }

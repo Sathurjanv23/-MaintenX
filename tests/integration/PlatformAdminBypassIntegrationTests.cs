@@ -5,7 +5,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using MaintenX.Api.Application.Auth.Contracts;
-using MaintenX.Api.Application.Tenancy.Context;
 using MaintenX.Api.Application.Tenancy.Contracts;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
@@ -15,16 +14,15 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 /// <summary>
-/// FEAT-004 Task 4.4.2 — Platform Administrator Global Bypass Rules Integration Tests.
+/// FEAT-004 SEC-003 — Platform Administrator Inspection &amp; Bypass Boundary Tests.
 /// Validates:
-/// 1. Platform administrator can establish administrative bypass tenant context without personal membership.
-/// 2. Bypasses are explicitly tracked in platform.tenant_audit_events.
-/// 3. Platform administrator can update tenant settings via bypass with audit attribution.
-/// 4. Ordinary users cannot establish bypass contexts.
+/// 1. Platform administrator with platform.tenants.read can inspect tenant metadata with durable audit tracking.
+/// 2. Platform administrator without genuine TenantMembership CANNOT establish a tenant-scoped TenantContext via X-Tenant-ID (returns 404).
+/// 3. Platform administrator without genuine Owner/Admin TenantMembership CANNOT mutate tenant settings via PATCH /api/v1/tenants/{id}.
+/// 4. Ordinary users cannot inspect unjoined tenants or generate inspection bypass audits.
 /// </summary>
 public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
 {
@@ -128,7 +126,7 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PlatformAdmin_CanEstablishBypassTenantContext_EmitsAuditEvent()
+    public async Task PlatformAdmin_WithoutMembership_CannotEstablishTenantContextViaHeader_Returns404()
     {
         var (adminToken, adminUserId) = await RegisterAndLoginUserAsync($"bypassadm.{Guid.NewGuid():N}@maintenx.internal");
 
@@ -146,26 +144,13 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
 
         var client = CreateClientWithIp();
 
-        // Admin requests an endpoint requiring tenant context (e.g. GET /api/v1/tenancy/current) with X-Tenant-ID
+        // Admin without genuine membership cannot establish TenantContext on tenant-scoped endpoint
         using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/tenancy/current");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         req.Headers.Add("X-Tenant-ID", targetTenantId.ToString());
 
         using var resp = await client.SendAsync(req);
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-
-        var body = await resp.Content.ReadFromJsonAsync<CurrentTenantContextResponse>();
-        Assert.NotNull(body);
-        Assert.Equal(targetTenantId, body.TenantId);
-        Assert.Equal("bypass-corp", body.TenantSlug);
-
-        // Verify audit event in database
-        using var verifyDb = CreateDbContext();
-        var audit = await verifyDb.TenantAuditEvents
-            .SingleAsync(a => a.TenantId == targetTenantId && a.Action == "PlatformAdminTenantBypassEstablished");
-
-        Assert.Equal(adminUserId, audit.ActorUserId);
-        Assert.Contains("bypass-corp", audit.Reason);
+        Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
     }
 
     [Fact]
@@ -187,7 +172,7 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
 
         var client = CreateClientWithIp();
 
-        // Admin inspects tenant by ID
+        // Admin inspects tenant metadata by ID (authorized by platform.tenants.read)
         using var req = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/tenants/{tenantId}");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
@@ -203,7 +188,7 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PlatformAdmin_UpdateTenantViaBypass_SucceedsAndRecordsBypassAuditReason()
+    public async Task PlatformAdmin_WithoutMembership_CannotMutateTenantSettings_Returns404()
     {
         var (adminToken, adminUserId) = await RegisterAndLoginUserAsync($"updadm.{Guid.NewGuid():N}@maintenx.internal");
 
@@ -221,35 +206,27 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
 
         var client = CreateClientWithIp();
 
-        // Admin updates tenant display name with X-Tenant-ID matching target route
+        // Admin without genuine Owner/Admin membership cannot mutate tenant settings
         using var patchReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/tenants/{tenantId}")
         {
-            Content = JsonContent.Create(new UpdateTenantRequest("Post-Update Admin Name", 1))
+            Content = JsonContent.Create(new UpdateTenantRequest("Unauthorized Admin Mutation", 1))
         };
         patchReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         patchReq.Headers.Add("X-Tenant-ID", tenantId.ToString());
 
         using var patchResp = await client.SendAsync(patchReq);
-        Assert.Equal(HttpStatusCode.OK, patchResp.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, patchResp.StatusCode);
 
-        // Verify update in DB
         using var verifyDb = CreateDbContext();
-        var updatedTenant = await verifyDb.Tenants.SingleAsync(t => t.Id == tenantId);
-        Assert.Equal("Post-Update Admin Name", updatedTenant.DisplayName);
-        Assert.Equal(2, updatedTenant.Version);
-
-        // Verify audit reason contains PlatformAdminBypass
-        var audit = await verifyDb.TenantAuditEvents
-            .SingleAsync(a => a.TenantId == tenantId && a.Action == "TenantSettingsUpdated");
-
-        Assert.Equal(adminUserId, audit.ActorUserId);
-        Assert.StartsWith("PlatformAdminBypass", audit.Reason);
+        var unchangedTenant = await verifyDb.Tenants.SingleAsync(t => t.Id == tenantId);
+        Assert.Equal("Pre-Update Name", unchangedTenant.DisplayName);
+        Assert.Equal(1, unchangedTenant.Version);
     }
 
     [Fact]
     public async Task StandardUser_CannotEstablishBypassTenantContext_Returns404()
     {
-        var (userToken, userId) = await RegisterAndLoginUserAsync($"reguser.{Guid.NewGuid():N}@maintenx.internal");
+        var (userToken, _) = await RegisterAndLoginUserAsync($"reguser.{Guid.NewGuid():N}@maintenx.internal");
 
         Guid targetTenantId;
         using (var db = CreateDbContext())
@@ -262,7 +239,6 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
 
         var client = CreateClientWithIp();
 
-        // Standard user supplies X-Tenant-ID for an unjoined tenant
         using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/tenancy/current");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", userToken);
         req.Headers.Add("X-Tenant-ID", targetTenantId.ToString());
@@ -270,7 +246,6 @@ public class PlatformAdminBypassIntegrationTests : IAsyncLifetime
         using var resp = await client.SendAsync(req);
         Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
 
-        // Verify ZERO bypass audit events were emitted
         using var verifyDb = CreateDbContext();
         var audits = await verifyDb.TenantAuditEvents
             .Where(a => a.TenantId == targetTenantId && a.Action.Contains("Bypass"))
