@@ -106,7 +106,7 @@ public class PlatformGrantRevocationIntegrationTests : IAsyncLifetime
             await seedDb.SaveChangesAsync();
         }
 
-        // Caller is callerUser (whose account is suspended, so remaining eligible admin count excluding adminUser is 0)
+        // Caller is callerUser (whose account is suspended -> denied inside transaction lock revalidation)
         using var db = CreateDbContext();
         var stubResolver = new FixedUserGrantResolver(callerUser.Id);
         var grantService = new PlatformGrantService(db, stubResolver, TimeProvider.System, NullLogger<PlatformGrantService>.Instance);
@@ -114,7 +114,7 @@ public class PlatformGrantRevocationIntegrationTests : IAsyncLifetime
         var grantToRevoke = await db.PlatformRoleGrants.SingleAsync(g => g.UserId == adminUser.Id);
         var result = await grantService.RevokeGrantAsync(new PlatformGrantRevocationRequest(grantToRevoke.Id, "Attempt revoke only admin"));
 
-        Assert.Equal(PlatformGrantRevocationOutcome.LastAdministratorProtected, result.Outcome);
+        Assert.Equal(PlatformGrantRevocationOutcome.Unauthorized, result.Outcome);
         Assert.False(result.IsSuccess);
 
         // Verify grant remains Active
@@ -185,9 +185,11 @@ public class PlatformGrantRevocationIntegrationTests : IAsyncLifetime
         Assert.Equal(2, revokedGrant.Version);
 
         var audit = await verifyDb.SecurityAuditEvents.SingleAsync(a => a.Id == result.AuditEventId);
-        Assert.Equal(SecurityAuditEventType.SessionRevoked, audit.EventType);
+        Assert.Equal(SecurityAuditEventType.PlatformAdministratorRevoked, audit.EventType);
         Assert.Equal(admin2.Id, audit.UserId);
         Assert.Equal($"grant_{admin2Grant.Id:N}", audit.DetectedLineage);
+        Assert.Equal(SecurityAuditMetadata.Reasons.PlatformAdministratorRevocation, audit.Reason);
+        Assert.Equal(SecurityAuditMetadata.Actions.PlatformAdministratorRevoked, audit.ActionTaken);
 
         // Repeated revocation is idempotent no-op
         var repeatResult = await grantService.RevokeGrantAsync(new PlatformGrantRevocationRequest(admin2Grant.Id, "Repeated revocation"));

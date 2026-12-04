@@ -58,8 +58,8 @@ public sealed class PlatformGrantService : IPlatformGrantService
                 grantId: request.GrantId);
         }
 
-        // 1. Initial caller authority check via IPlatformGrantResolver
-        var callerResolution = await _grantResolver.ResolveAsync(null, cancellationToken);
+        // 1. Initial caller authority check via IPlatformGrantResolver (requires platform.grants.revoke)
+        var callerResolution = await _grantResolver.ResolveAsync(PermissionCatalog.Platform.GrantsRevoke, cancellationToken);
         if (!callerResolution.IsAllowed || !callerResolution.UserId.HasValue)
         {
             _logger.LogWarning("Platform grant revocation denied: caller is not an active, authoritative platform administrator.");
@@ -84,18 +84,21 @@ public sealed class PlatformGrantService : IPlatformGrantService
                     $"SELECT pg_advisory_xact_lock({PlatformAuthorizationCoordination.AdvisoryLockId});",
                     cancellationToken);
 
-                // 3. Re-verify caller grant inside the coordinated transaction
-                var callerGrant = await _dbContext.PlatformRoleGrants
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(g => g.UserId == callerUserId
-                                           && g.Role == PlatformRole.PlatformAdministrator
-                                           && g.Status == PlatformRoleGrantStatus.Active,
-                        cancellationToken);
+                // 3. Re-verify caller eligibility and active grant inside the coordinated transaction
+                var callerIsEligible = await (
+                    from g in _dbContext.PlatformRoleGrants.AsNoTracking()
+                    join u in _dbContext.Users.AsNoTracking() on g.UserId equals u.Id
+                    where g.UserId == callerUserId
+                          && g.Role == PlatformRole.PlatformAdministrator
+                          && g.Status == PlatformRoleGrantStatus.Active
+                          && u.Status == UserStatus.Active
+                    select g.Id
+                ).AnyAsync(cancellationToken);
 
-                if (callerGrant is null)
+                if (!callerIsEligible)
                 {
                     await tx.RollbackAsync(cancellationToken);
-                    _logger.LogWarning("Platform grant revocation denied: caller's active grant was revoked or modified prior to acquiring coordination lock.");
+                    _logger.LogWarning("Platform grant revocation denied: caller's active grant or account eligibility failed revalidation inside coordination lock.");
                     return PlatformGrantRevocationResult.Failure(
                         PlatformGrantRevocationOutcome.Unauthorized,
                         "Caller's platform administrator privileges are no longer active.",
@@ -178,17 +181,18 @@ public sealed class PlatformGrantService : IPlatformGrantService
 
                 // 9. Mutate grant and write durable security audit event atomically
                 var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+                var previousStatus = targetGrant.Status;
                 targetGrant.Revoke(callerUserId, trimmedReason, utcNow);
 
                 var auditEvent = SecurityAuditEvent.Create(
-                    SecurityAuditEventType.SessionRevoked,
+                    SecurityAuditEventType.PlatformAdministratorRevoked,
                     utcNow,
                     userId: targetGrant.UserId,
                     sessionId: null,
                     clientIp: null,
-                    reason: SecurityAuditMetadata.Reasons.AdminAction,
+                    reason: SecurityAuditMetadata.Reasons.PlatformAdministratorRevocation,
                     detectedLineage: $"grant_{targetGrant.Id:N}",
-                    actionTaken: SecurityAuditMetadata.Actions.SessionRevoked);
+                    actionTaken: SecurityAuditMetadata.Actions.PlatformAdministratorRevoked);
 
                 _dbContext.SecurityAuditEvents.Add(auditEvent);
 
@@ -196,8 +200,8 @@ public sealed class PlatformGrantService : IPlatformGrantService
                 await tx.CommitAsync(cancellationToken);
 
                 _logger.LogInformation(
-                    "Platform Administrator grant {GrantId} for User {TargetUserId} revoked by User {CallerUserId}. Reason: {Reason}",
-                    targetGrant.Id, targetGrant.UserId, callerUserId, trimmedReason);
+                    "Platform Administrator grant {GrantId} (Role={Role}, PreviousStatus={PreviousStatus}, ResultingStatus={ResultingStatus}, Version={Version}) for User {TargetUserId} revoked by Actor {CallerUserId} at {RevokedAtUtc:O}. Reason: {Reason}",
+                    targetGrant.Id, targetGrant.Role, previousStatus, targetGrant.Status, targetGrant.Version, targetGrant.UserId, callerUserId, utcNow, trimmedReason);
 
                 return PlatformGrantRevocationResult.RevokedSuccess(
                     targetGrant.Id,

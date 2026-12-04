@@ -36,6 +36,7 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         public const string ConcurrencyConflict = "concurrency_conflict";
         public const string AdminAction = "admin_action";
         public const string PlatformAdministratorBootstrap = "platform_administrator_bootstrap";
+        public const string PlatformAdministratorRevocation = "platform_administrator_revocation";
     }
 
     public static class Actions
@@ -55,6 +56,7 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         public const string RateLimited = "rate_limited";
         public const string AuditLogged = "audit_logged";
         public const string PlatformAdministratorGranted = "platform_administrator_granted";
+        public const string PlatformAdministratorRevoked = "platform_administrator_revoked";
     }
 
     public static class Lineages
@@ -92,7 +94,8 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         Reasons.RateLimitExceeded,
         Reasons.ConcurrencyConflict,
         Reasons.AdminAction,
-        Reasons.PlatformAdministratorBootstrap
+        Reasons.PlatformAdministratorBootstrap,
+        Reasons.PlatformAdministratorRevocation
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
@@ -114,7 +117,8 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         Actions.SecurityStampRotated,
         Actions.RateLimited,
         Actions.AuditLogged,
-        Actions.PlatformAdministratorGranted
+        Actions.PlatformAdministratorGranted,
+        Actions.PlatformAdministratorRevoked
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
@@ -190,6 +194,25 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         var grantLineage = $"grant_{grantId:N}";
         return new SecurityAuditMetadata(
             Reasons.PlatformAdministratorBootstrap,
+            grantLineage,
+            actionTaken);
+    }
+
+    /// <summary>
+    /// Factory method instantiating a validated, safe <see cref="SecurityAuditMetadata"/> instance for platform administrator grant revocation.
+    /// </summary>
+    public static SecurityAuditMetadata ForRevocation(
+        Guid grantId,
+        string? actionTaken = Actions.PlatformAdministratorRevoked)
+    {
+        if (grantId == Guid.Empty)
+        {
+            throw new ArgumentException("Grant ID cannot be empty.", nameof(grantId));
+        }
+
+        var grantLineage = $"grant_{grantId:N}";
+        return new SecurityAuditMetadata(
+            Reasons.PlatformAdministratorRevocation,
             grantLineage,
             actionTaken);
     }
