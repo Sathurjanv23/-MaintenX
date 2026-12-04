@@ -9,10 +9,12 @@ using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Security.Claims;
 using Xunit;
 
 /// <summary>
@@ -87,6 +89,15 @@ public class TenantInvitationCreationIntegrationTests : IAsyncLifetime
             Task.FromResult(PermissionEvaluationResult.AllowTenant(userId, tenantId, membershipId, role, permission ?? PermissionCatalog.Tenant.MembersInvite));
     }
 
+    private sealed class StubAuthService : IAuthenticationService
+    {
+        public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme) => Task.FromResult(AuthenticateResult.NoResult());
+        public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignInAsync(HttpContext context, string? scheme, ClaimsPrincipal principal, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+    }
+
     [Fact]
     public async Task Owner_CreatesInvitation_StoresOnlyTokenHashAndEmitsAudit()
     {
@@ -113,6 +124,8 @@ public class TenantInvitationCreationIntegrationTests : IAsyncLifetime
         var service = new TenantInvitationService(
             db,
             new StubEvaluator(owner.Id, tenant.Id, membership.Id, TenantMembershipRole.Owner),
+            new HttpContextAccessor(),
+            new StubAuthService(),
             TimeProvider.System,
             NullLogger<TenantInvitationService>.Instance);
 
@@ -165,6 +178,8 @@ public class TenantInvitationCreationIntegrationTests : IAsyncLifetime
         var service = new TenantInvitationService(
             db,
             new StubEvaluator(admin.Id, tenant.Id, membership.Id, TenantMembershipRole.Administrator),
+            new HttpContextAccessor(),
+            new StubAuthService(),
             TimeProvider.System,
             NullLogger<TenantInvitationService>.Instance);
 
