@@ -48,6 +48,7 @@ public static class TenancyServiceExtensions
 
         // 5. Scoped Tenant Membership Application Service
         services.AddScoped<ITenantMembershipService, TenantMembershipService>();
+        services.AddScoped<ITenantInvitationService, TenantInvitationService>();
 
         // 6. Scoped Trusted Tenant Actor Resolver
         services.AddScoped<ITenantActorResolver, TenantActorResolver>();
