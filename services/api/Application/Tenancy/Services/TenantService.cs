@@ -217,6 +217,25 @@ public sealed class TenantService : ITenantService
                 return TenantResult.NotFound(); // Anti-enumeration: Non-members receive NotFound
             }
         }
+        else
+        {
+            // Explicit administrative inspection bypass tracking (Task 4.4.2)
+            var isMember = await IsActiveTenantMemberAsync(effectiveActor, tenant.Id, cancellationToken);
+            if (!isMember)
+            {
+                var auditEvent = TenantAuditEvent.Create(
+                    tenant.Id,
+                    effectiveActor.UserId,
+                    "PlatformAdminTenantInspectionBypass",
+                    tenant.Status.ToString(),
+                    tenant.Status.ToString(),
+                    $"Administrative inspection bypass for tenant '{tenant.Slug}' ({tenant.Id})",
+                    _timeProvider.GetUtcNow().UtcDateTime);
+
+                _dbContext.TenantAuditEvents.Add(auditEvent);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
 
         return TenantResult.Success(MapToResponse(tenant));
     }
@@ -268,6 +287,25 @@ public sealed class TenantService : ITenantService
                 return TenantResult.NotFound(); // Anti-enumeration
             }
         }
+        else
+        {
+            // Explicit administrative inspection bypass tracking (Task 4.4.2)
+            var isMember = await IsActiveTenantMemberAsync(effectiveActor, tenant.Id, cancellationToken);
+            if (!isMember)
+            {
+                var auditEvent = TenantAuditEvent.Create(
+                    tenant.Id,
+                    effectiveActor.UserId,
+                    "PlatformAdminTenantInspectionBypass",
+                    tenant.Status.ToString(),
+                    tenant.Status.ToString(),
+                    $"Administrative inspection bypass for tenant '{tenant.Slug}' ({tenant.Id})",
+                    _timeProvider.GetUtcNow().UtcDateTime);
+
+                _dbContext.TenantAuditEvents.Add(auditEvent);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
 
         return TenantResult.Success(MapToResponse(tenant));
     }
@@ -317,52 +355,49 @@ public sealed class TenantService : ITenantService
             return TenantResult.Forbidden("Authentication and verified membership are required to update tenant settings.");
         }
 
-        // Authorization check: Platform Admin or Tenant Owner/Administrator
-        if (!effectiveActor.IsPlatformAdmin)
+        // Authorization check: Tenant Owner/Administrator (platform admins do NOT bypass tenant settings mutations)
+        if (effectiveActor.TenantId.HasValue && effectiveActor.TenantId.Value != tenantId)
         {
-            if (effectiveActor.TenantId.HasValue && effectiveActor.TenantId.Value != tenantId)
-            {
-                _logger.LogWarning(
-                    "Cross-tenant modification denied: Actor active tenant is {ActiveTenantId}, target is {TargetTenantId}.",
-                    effectiveActor.TenantId.Value, tenantId);
-                return TenantResult.Forbidden("Cross-tenant modification is denied.");
-            }
+            _logger.LogWarning(
+                "Cross-tenant modification denied: Actor active tenant is {ActiveTenantId}, target is {TargetTenantId}.",
+                effectiveActor.TenantId.Value, tenantId);
+            return TenantResult.Forbidden("Cross-tenant modification is denied.");
+        }
 
-            TenantMembershipRole? actorRole = null;
-            if (effectiveActor.TenantId.HasValue && effectiveActor.TenantId.Value == tenantId && effectiveActor.Role.HasValue)
+        TenantMembershipRole? actorRole = null;
+        if (effectiveActor.TenantId.HasValue && effectiveActor.TenantId.Value == tenantId && effectiveActor.Role.HasValue)
+        {
+            actorRole = effectiveActor.Role.Value;
+        }
+        else
+        {
+            using (_dbContext.CreatePrivilegedTenantBypassScope("verify-tenant-update-membership"))
             {
-                actorRole = effectiveActor.Role.Value;
-            }
-            else
-            {
-                using (_dbContext.CreatePrivilegedTenantBypassScope("verify-tenant-update-membership"))
+                var membership = await _dbContext.TenantMemberships
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.UserId == effectiveActor.UserId && m.Status == TenantMembershipStatus.Active, cancellationToken);
+
+                if (membership is not null)
                 {
-                    var membership = await _dbContext.TenantMemberships
-                        .AsNoTracking()
-                        .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.UserId == effectiveActor.UserId && m.Status == TenantMembershipStatus.Active, cancellationToken);
-
-                    if (membership is not null)
-                    {
-                        actorRole = membership.Role;
-                    }
+                    actorRole = membership.Role;
                 }
             }
+        }
 
-            if (actorRole is null)
-            {
-                _logger.LogWarning(
-                    "Tenant update denied: User {UserId} has no active membership in Tenant {TenantId}.",
-                    effectiveActor.UserId, tenantId);
-                return TenantResult.Forbidden("Active membership is required to update tenant settings.");
-            }
+        if (actorRole is null)
+        {
+            _logger.LogWarning(
+                "Tenant update denied: User {UserId} has no active membership in Tenant {TenantId}.",
+                effectiveActor.UserId, tenantId);
+            return TenantResult.Forbidden("Active membership is required to update tenant settings.");
+        }
 
-            if (actorRole != TenantMembershipRole.Owner && actorRole != TenantMembershipRole.Administrator)
-            {
-                _logger.LogWarning(
-                    "Tenant update denied: User {UserId} has role {Role} in Tenant {TenantId}; Owner or Administrator required.",
-                    effectiveActor.UserId, actorRole, tenantId);
-                return TenantResult.Forbidden("Only tenant Owners and Administrators are authorized to update tenant settings.");
-            }
+        if (actorRole != TenantMembershipRole.Owner && actorRole != TenantMembershipRole.Administrator)
+        {
+            _logger.LogWarning(
+                "Tenant update denied: User {UserId} has role {Role} in Tenant {TenantId}; Owner or Administrator required.",
+                effectiveActor.UserId, actorRole, tenantId);
+            return TenantResult.Forbidden("Only tenant Owners and Administrators are authorized to update tenant settings.");
         }
 
         try
@@ -822,7 +857,7 @@ public sealed class TenantService : ITenantService
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        if (actor.TenantId.HasValue && actor.TenantId.Value == tenantId && actor.Role.HasValue)
+        if (!actor.IsPlatformAdmin && actor.TenantId.HasValue && actor.TenantId.Value == tenantId && actor.Role.HasValue)
         {
             return true;
         }

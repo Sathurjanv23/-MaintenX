@@ -96,7 +96,8 @@ public class PrivilegeInvariantsTests
     public void PlatformRolePermissionMap_SeparatesPlatformAndTenantScopes_AndDeniesRevokedGrants()
     {
         var adminPerms = PlatformRolePermissionMap.GetPermissions(PlatformRole.PlatformAdministrator);
-        Assert.Equal(4, adminPerms.Count);
+        Assert.Equal(5, adminPerms.Count);
+        Assert.Contains(PermissionCatalog.Platform.GrantsRevoke, adminPerms);
         Assert.All(adminPerms, p => Assert.Equal(AuthorizationScopeKind.Platform, p.Scope));
 
         // Unknown role & unknown/tenant permissions fail closed
