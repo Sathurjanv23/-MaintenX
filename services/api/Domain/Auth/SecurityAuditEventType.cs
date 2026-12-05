@@ -68,5 +68,10 @@ public enum SecurityAuditEventType
     /// <summary>
     /// Initial Platform Administrator grant was provisioned by an authorized deployment operator.
     /// </summary>
-    PlatformAdministratorBootstrapped = 13
+    PlatformAdministratorBootstrapped = 13,
+
+    /// <summary>
+    /// Platform Administrator grant was explicitly revoked by an authorized platform administrator.
+    /// </summary>
+    PlatformAdministratorRevoked = 14
 }

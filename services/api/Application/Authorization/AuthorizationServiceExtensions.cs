@@ -21,6 +21,7 @@ public static class AuthorizationServiceExtensions
 
         services.AddHttpContextAccessor();
         services.AddScoped<IPlatformGrantResolver, PlatformGrantResolver>();
+        services.AddScoped<ITenantPermissionEvaluator, TenantPermissionEvaluator>();
         services.AddScoped<IPlatformGrantService, PlatformGrantService>();
         services.AddScoped<IBootstrapOperatorAuthorizationProvider, HostBootstrapOperatorAuthorizationProvider>();
         services.AddScoped<IPlatformAdminBootstrapService, PlatformAdminBootstrapService>();

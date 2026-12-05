@@ -22,6 +22,7 @@ public static class PermissionCatalog
         public static readonly PermissionKey TenantsActivate = PermissionKey.Parse("platform.tenants.activate");
         public static readonly PermissionKey TenantsSuspend = PermissionKey.Parse("platform.tenants.suspend");
         public static readonly PermissionKey TenantsDeactivate = PermissionKey.Parse("platform.tenants.deactivate");
+        public static readonly PermissionKey GrantsRevoke = PermissionKey.Parse("platform.grants.revoke");
     }
 
     /// <summary>
@@ -55,6 +56,7 @@ public static class PermissionCatalog
             new PermissionDefinition(Platform.TenantsActivate, "Approve pending onboarding tenants and reactivate suspended tenants."),
             new PermissionDefinition(Platform.TenantsSuspend, "Temporarily suspend an active tenant organization."),
             new PermissionDefinition(Platform.TenantsDeactivate, "Permanently deactivate a tenant organization."),
+            new PermissionDefinition(Platform.GrantsRevoke, "Revoke active platform administrator role grants."),
 
             // Tenant-scoped permissions
             new PermissionDefinition(Tenant.MetadataRead, "Read tenant organization metadata and active context."),
