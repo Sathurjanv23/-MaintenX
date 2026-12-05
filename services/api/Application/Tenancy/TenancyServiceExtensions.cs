@@ -44,6 +44,7 @@ public static class TenancyServiceExtensions
         // 4. Scoped Tenant Application Service
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<IPlatformTenantReviewService, PlatformTenantReviewService>();
+        services.AddScoped<IPlatformTenantLifecycleService, PlatformTenantLifecycleService>();
 
         // 5. Scoped Tenant Membership Application Service
         services.AddScoped<ITenantMembershipService, TenantMembershipService>();
