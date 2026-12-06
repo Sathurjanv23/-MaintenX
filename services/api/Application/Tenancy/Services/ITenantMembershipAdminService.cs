@@ -38,6 +38,11 @@ public interface ITenantMembershipAdminService
         TenantMembershipRole newRole,
         string reason,
         CancellationToken cancellationToken = default);
+
+    Task<TenantMembershipResult> TransferOwnershipAsync(
+        Guid targetMembershipId,
+        string reason,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record TenantMembershipListResult(

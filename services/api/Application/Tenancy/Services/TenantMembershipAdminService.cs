@@ -257,6 +257,114 @@ public sealed class TenantMembershipAdminService : ITenantMembershipAdminService
         });
     }
 
+    /// <inheritdoc />
+    public async Task<TenantMembershipResult> TransferOwnershipAsync(
+        Guid targetMembershipId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (targetMembershipId == Guid.Empty)
+        {
+            return TenantMembershipResult.ValidationFailed("Target membership ID cannot be empty.");
+        }
+
+        string normalizedReason;
+        try
+        {
+            normalizedReason = TenantValidation.ValidateReason(reason);
+        }
+        catch (ArgumentException ex)
+        {
+            return TenantMembershipResult.ValidationFailed(ex.Message);
+        }
+
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.OwnershipTransfer, cancellationToken: cancellationToken);
+        if (!eval.IsAllowed || !eval.UserId.HasValue || !eval.TenantId.HasValue || !eval.MembershipId.HasValue)
+        {
+            return TenantMembershipResult.Forbidden(eval.DenialReason ?? "Caller is not authorized to transfer ownership of this tenant.");
+        }
+
+        var tenantId = eval.TenantId.Value;
+        var actorUserId = eval.UserId.Value;
+        var actorMembershipId = eval.MembershipId.Value;
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+            var lockKey = BitConverter.ToInt64(tenantId.ToByteArray(), 0);
+            await _dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey});", cancellationToken);
+
+            var tenant = await _dbContext.Tenants
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+
+            if (tenant is null || tenant.Status != TenantStatus.Active)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden("Tenant must be active to transfer ownership.");
+            }
+
+            var allMemberships = await _dbContext.TenantMemberships
+                .IgnoreQueryFilters()
+                .Where(m => m.TenantId == tenantId)
+                .ToListAsync(cancellationToken);
+
+            var actorMembership = allMemberships.FirstOrDefault(m => m.Id == actorMembershipId);
+            var targetMembership = allMemberships.FirstOrDefault(m => m.Id == targetMembershipId);
+
+            if (targetMembership is null)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.NotFound("Target membership was not found in this tenant.");
+            }
+
+            if (actorMembership is null)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden("Actor membership is no longer valid.");
+            }
+
+            var check = TenantPrivilegeRules.CanTransferOwnership(actorMembership, targetMembership, tenant.Status);
+            if (!check.IsAllowed)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden(check.DenialReason ?? "Ownership transfer denied.");
+            }
+
+            var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+
+            // Atomic dual-role transition: recipient becomes Owner, previous Owner becomes Administrator
+            targetMembership.ChangeRole(TenantMembershipRole.Owner, utcNow);
+            actorMembership.ChangeRole(TenantMembershipRole.Administrator, utcNow);
+
+            var auditEvent = TenantAuditEvent.Create(
+                tenantId,
+                actorUserId,
+                "TenantOwnershipTransferred",
+                actorMembership.UserId.ToString(),
+                targetMembership.UserId.ToString(),
+                $"{normalizedReason} (NewOwnerMembership={targetMembership.Id})",
+                utcNow);
+
+            _dbContext.TenantAuditEvents.Add(auditEvent);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+
+            return TenantMembershipResult.Success(new TenantMembershipResponse(
+                targetMembership.Id,
+                targetMembership.TenantId,
+                targetMembership.UserId,
+                targetMembership.Role.ToString(),
+                targetMembership.Status.ToString(),
+                targetMembership.CreatedAtUtc,
+                targetMembership.UpdatedAtUtc));
+        });
+    }
+
     private async Task<TenantMembershipResult> MutateMembershipAsync(
         Guid targetMembershipId,
         string? reason,
