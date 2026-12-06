@@ -7,6 +7,8 @@ using MaintenX.Api.Application.Auth.Contracts;
 using MaintenX.Api.Application.Facilities.Contracts;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Xunit;
@@ -18,7 +20,7 @@ public sealed class FacilitiesHttpApiIntegrationTests : IAsyncLifetime
     private readonly string _testConnectionString;
     private string _databaseName = string.Empty;
     private string _isolatedConnectionString = string.Empty;
-    private TestApiWebApplicationFactory _factory = null!;
+    private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
     public FacilitiesHttpApiIntegrationTests()
@@ -52,7 +54,22 @@ public sealed class FacilitiesHttpApiIntegrationTests : IAsyncLifetime
 
         _databaseName = dbName;
         _isolatedConnectionString = connStr;
-        _factory = new TestApiWebApplicationFactory(_isolatedConnectionString);
+        _factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", _isolatedConnectionString);
+                builder.ConfigureAppConfiguration((_, config) =>
+                {
+                    config.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:DefaultConnection"] = _isolatedConnectionString,
+                        ["TrustedProxies:KnownProxies:0"] = "127.0.0.1",
+                        ["TrustedProxies:KnownProxies:1"] = "::1",
+                        ["TrustedProxies:ForwardLimit"] = "1"
+                    });
+                });
+            });
         _client = _factory.CreateClient();
     }
 
