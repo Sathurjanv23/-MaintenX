@@ -110,8 +110,8 @@ public sealed class WorkOrdersSecurityRegressionTests : IAsyncLifetime
         using var dbA = CreateDbContext(accessorA);
         var ownerEvalA = new StubEvaluator(tenantA.Id, ownerA.Id, ownerAM.Id, TenantMembershipRole.Owner);
         var techEvalA = new StubEvaluator(tenantA.Id, techA.Id, techAM.Id, TenantMembershipRole.Member);
-        var facSvcA = new FacilityService(dbA, ownerEvalA, TimeProvider.System, NullLogger<FacilityService>.Instance);
         var siteAccessA = new SiteAccessEvaluator(dbA, ownerEvalA, TimeProvider.System);
+        var facSvcA = new FacilityService(dbA, ownerEvalA, siteAccessA, TimeProvider.System, NullLogger<FacilityService>.Instance);
         var ownerWoA = new WorkOrderService(dbA, ownerEvalA, siteAccessA, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
         var techWoA = new WorkOrderService(dbA, techEvalA, siteAccessA, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
 
