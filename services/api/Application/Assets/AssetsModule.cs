@@ -6,6 +6,7 @@ using MaintenX.Api.Application.Authorization.Policies;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.Tenancy.Endpoints;
 using MaintenX.Api.Common.Modules;
+using MaintenX.Api.Common.Security;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using Microsoft.AspNetCore.Mvc;
