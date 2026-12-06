@@ -1,5 +1,6 @@
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
+using MaintenX.Api.Application.Facilities;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Common.Errors;
 using MaintenX.Api.Common.Health;
@@ -31,6 +32,9 @@ builder.Services.AddMaintenXTenancy();
 
 // 6. Platform Authorization Infrastructure (Authoritative Grant Resolution)
 builder.Services.AddMaintenXAuthorization();
+
+// 7. Facilities & Spatial Hierarchy Module
+builder.Services.AddMaintenXFacilities();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
