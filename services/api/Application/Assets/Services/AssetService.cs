@@ -60,36 +60,40 @@ public sealed class AssetService : IAssetService
         Func<Task<AssetOperationResult<T>>> action,
         CancellationToken ct)
     {
-        await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        try
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            await AcquireTenantAssetFacilityLockAsync(tenantId, ct);
-            var result = await action();
-            if (!result.IsSuccess)
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            try
             {
-                await tx.RollbackAsync(ct);
+                await AcquireTenantAssetFacilityLockAsync(tenantId, ct);
+                var result = await action();
+                if (!result.IsSuccess)
+                {
+                    await tx.RollbackAsync(ct);
+                    return result;
+                }
+
+                await tx.CommitAsync(ct);
                 return result;
             }
-
-            await tx.CommitAsync(ct);
-            return result;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            await tx.RollbackAsync(ct);
-            return AssetOperationResult<T>.Conflict("The resource was modified concurrently.", "CONCURRENCY_CONFLICT");
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-        {
-            await tx.RollbackAsync(ct);
-            return AssetOperationResult<T>.Validation(ex.Message);
-        }
-        catch (DbUpdateException ex)
-        {
-            await tx.RollbackAsync(ct);
-            _logger.LogWarning(ex, "Database constraint violation during asset mutation for tenant {TenantId}", tenantId);
-            return AssetOperationResult<T>.Conflict("Operation violated a database uniqueness or referential constraint.", "CONSTRAINT_CONFLICT");
-        }
+            catch (DbUpdateConcurrencyException)
+            {
+                await tx.RollbackAsync(ct);
+                return AssetOperationResult<T>.Conflict("The resource was modified concurrently.", "CONCURRENCY_CONFLICT");
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                await tx.RollbackAsync(ct);
+                return AssetOperationResult<T>.Validation(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogWarning(ex, "Database constraint violation during asset mutation for tenant {TenantId}", tenantId);
+                return AssetOperationResult<T>.Conflict("Operation violated a database uniqueness or referential constraint.", "CONSTRAINT_CONFLICT");
+            }
+        });
     }
 
     private static (int Page, int PageSize) NormalizePaging(int page, int pageSize) =>
