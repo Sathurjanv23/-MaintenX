@@ -25,6 +25,18 @@ import type {
   WarrantyStatus,
 } from "./assets-types";
 import type {
+  AssignWorkOrderRequest,
+  CreateWorkOrderRequest,
+  SubmitWorkOrderResolutionRequest,
+  TriageWorkOrderRequest,
+  VerifyWorkOrderRequest,
+  WorkOrderCategory,
+  WorkOrderHistoryResponse,
+  WorkOrderPriority,
+  WorkOrderResponse,
+  WorkOrderStatus,
+} from "./workorders-types";
+import type {
   BuildingResponse,
   CreateBuildingRequest,
   CreateFacilityUnitRequest,
@@ -511,6 +523,130 @@ export class ApiClient {
     return this.request<PagedResult<AssetLifecycleHistoryResponse>>(
       `/api/v1/assets/${assetId}/history?page=${page}&pageSize=${pageSize}`,
       { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async listWorkOrders(
+    tenantId: string,
+    params?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      status?: WorkOrderStatus;
+      priority?: WorkOrderPriority;
+      category?: WorkOrderCategory;
+      siteId?: string;
+    }
+  ): Promise<PagedResult<WorkOrderResponse>> {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.pageSize) sp.set("pageSize", String(params.pageSize));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.status) sp.set("status", params.status);
+    if (params?.priority) sp.set("priority", params.priority);
+    if (params?.category) sp.set("category", params.category);
+    if (params?.siteId) sp.set("siteId", params.siteId);
+    const qs = sp.toString();
+    return this.request<PagedResult<WorkOrderResponse>>(
+      `/api/v1/work-orders${qs ? `?${qs}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getWorkOrder(tenantId: string, workOrderId: string): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getWorkOrderHistory(tenantId: string, workOrderId: string, page = 1, pageSize = 50): Promise<PagedResult<WorkOrderHistoryResponse>> {
+    return this.request<PagedResult<WorkOrderHistoryResponse>>(
+      `/api/v1/work-orders/${workOrderId}/history?page=${page}&pageSize=${pageSize}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createWorkOrder(tenantId: string, payload: CreateWorkOrderRequest): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      "/api/v1/work-orders",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async triageWorkOrder(tenantId: string, workOrderId: string, payload: TriageWorkOrderRequest): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/triage`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async assignWorkOrder(tenantId: string, workOrderId: string, payload: AssignWorkOrderRequest): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/assign`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async startWorkOrder(tenantId: string, workOrderId: string, expectedVersion: number): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/start`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async holdWorkOrder(tenantId: string, workOrderId: string, expectedVersion: number, reason: string): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/hold`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
+      { authenticated: true }
+    );
+  }
+
+  async resumeWorkOrder(tenantId: string, workOrderId: string, expectedVersion: number): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/resume`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async completeWorkOrder(tenantId: string, workOrderId: string, payload: SubmitWorkOrderResolutionRequest): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/complete`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async verifyWorkOrder(tenantId: string, workOrderId: string, payload: VerifyWorkOrderRequest): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/verify`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async reopenWorkOrder(tenantId: string, workOrderId: string, expectedVersion: number, reason: string): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/reopen`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
+      { authenticated: true }
+    );
+  }
+
+  async cancelWorkOrder(tenantId: string, workOrderId: string, expectedVersion: number, reason: string): Promise<WorkOrderResponse> {
+    return this.request<WorkOrderResponse>(
+      `/api/v1/work-orders/${workOrderId}/cancel`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
       { authenticated: true }
     );
   }
