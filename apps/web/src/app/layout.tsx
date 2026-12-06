@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AuthSessionProvider } from "@/components/auth/AuthSessionContext";
+import { AuthNavBar } from "@/components/auth/AuthNavBar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,8 +15,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="antialiased selection:bg-sky-500 selection:text-white">
-        {children}
+      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-sky-500 selection:text-white">
+        <AuthSessionProvider>
+          <AuthNavBar />
+          {children}
+        </AuthSessionProvider>
       </body>
     </html>
   );
