@@ -88,28 +88,25 @@ public sealed class AssetsHttpApiIntegrationTests : IAsyncLifetime
 
     private async Task<(string AccessToken, Guid TenantId)> RegisterAndCreateActiveTenantAsync(string email, string slug)
     {
-        var regRes = await _client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, "Str0ng!AssetPass123", "Asset User"));
+        var regRes = await _client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(email, "Str0ng!AssetPass123"));
         regRes.EnsureSuccessStatusCode();
 
         var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, "Str0ng!AssetPass123"));
         loginRes.EnsureSuccessStatusCode();
         var login = await loginRes.Content.ReadFromJsonAsync<LoginResponse>();
 
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login!.AccessToken);
-        var createTenantRes = await _client.PostAsJsonAsync("/api/v1/tenants", new { slug, displayName = $"Org {slug}" });
-        createTenantRes.EnsureSuccessStatusCode();
-
         Guid tenantId;
         using (var db = CreateDbContext())
         {
-            using var bypass = db.CreatePrivilegedTenantBypassScope("Activate tenant for HTTP test");
-            var tenant = await db.Tenants.FirstAsync(t => t.Slug == slug);
-            tenant.Activate();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            var tenant = Tenant.Create(slug, $"Org {slug}", TenantStatus.Active);
+            db.Tenants.Add(tenant);
+            db.TenantMemberships.Add(TenantMembership.Create(tenant.Id, user.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active));
             await db.SaveChangesAsync();
             tenantId = tenant.Id;
         }
 
-        return (login.AccessToken, tenantId);
+        return (login!.AccessToken, tenantId);
     }
 
     [Fact]
