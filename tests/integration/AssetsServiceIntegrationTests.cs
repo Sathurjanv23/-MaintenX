@@ -235,10 +235,10 @@ public sealed class AssetsServiceIntegrationTests : IAsyncLifetime
         var statusSite2 = await memberAstSvc.ChangeAssetStatusAsync(asset2.Id, new ChangeAssetStatusRequest(AssetStatus.OutOfService, asset2.Version, "Hack"));
         Assert.Equal(AssetOperationErrorKind.Forbidden, statusSite2.ErrorKind);
 
-        var moveOut = await memberAstSvc.MoveAssetLocationAsync(asset1.Id, new MoveAssetLocationRequest(site2.Id, null, null, null, asset1.Version, "Exfiltrate"));
+        var moveOut = await memberAstSvc.MoveAssetLocationAsync(asset1.Id, new MoveAssetLocationRequest(site2.Id, asset1.Version, Reason: "Exfiltrate"));
         Assert.Equal(AssetOperationErrorKind.Forbidden, moveOut.ErrorKind);
 
-        var moveIn = await memberAstSvc.MoveAssetLocationAsync(asset2.Id, new MoveAssetLocationRequest(site1.Id, null, null, null, asset2.Version, "Steal"));
+        var moveIn = await memberAstSvc.MoveAssetLocationAsync(asset2.Id, new MoveAssetLocationRequest(site1.Id, asset2.Version, Reason: "Steal"));
         Assert.Equal(AssetOperationErrorKind.Forbidden, moveIn.ErrorKind);
 
         var archiveSite2 = await memberAstSvc.ArchiveAssetAsync(asset2.Id, new AssetLifecycleActionRequest(asset2.Version, "Hack"));
