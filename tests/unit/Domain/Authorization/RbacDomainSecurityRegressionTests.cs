@@ -33,9 +33,9 @@ public class RbacDomainSecurityRegressionTests
         foreach (var perm in allPlatformPerms)
             yield return new object[] { TenantMembershipRole.Administrator, perm, false };
 
-        // Member: tenant.metadata.read and tenant.facilities.read allowed; all others denied
+        // Member: tenant.metadata.read, tenant.facilities.read, and tenant.assets.read allowed; all others denied
         foreach (var perm in allTenantPerms)
-            yield return new object[] { TenantMembershipRole.Member, perm, perm == PermissionCatalog.Tenant.MetadataRead || perm == PermissionCatalog.Tenant.FacilitiesRead };
+            yield return new object[] { TenantMembershipRole.Member, perm, perm == PermissionCatalog.Tenant.MetadataRead || perm == PermissionCatalog.Tenant.FacilitiesRead || perm == PermissionCatalog.Tenant.AssetsRead };
         foreach (var perm in allPlatformPerms)
             yield return new object[] { TenantMembershipRole.Member, perm, false };
     }

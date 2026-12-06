@@ -17,6 +17,8 @@ public sealed class FacilityUnitConfiguration : IEntityTypeConfiguration<Facilit
         });
 
         builder.HasKey(u => u.Id).HasName("pk_facility_units");
+        builder.HasAlternateKey(u => new { u.TenantId, u.SiteId, u.BuildingId, u.FloorId, u.Id })
+            .HasName("ak_facility_units_tenant_id_site_id_building_id_floor_id_id");
 
         builder.Property(u => u.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(u => u.TenantId).HasColumnName("tenant_id").IsRequired();

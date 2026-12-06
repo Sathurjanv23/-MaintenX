@@ -22,8 +22,9 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 1C (Multi-Tenancy Architecture & Management)**: **100% COMPLETE** (FEAT-003 merged on `main`).
 - **Milestone 1D (RBAC, Platform Admin & Tenant Membership Management)**: **100% COMPLETE** (FEAT-004 merged on `main` via PR `#84`).
 - **Milestone 1E (Next.js Web Auth UI & Email Verification Security Prerequisite)**: **100% COMPLETE** (merged on `main` via PR `#97`).
-- **Milestone 2A (Facilities & Spatial Hierarchy Management — FEAT-006)**: **IMPLEMENTATION COMPLETE (Pending Cumulative PR Merge into `main`)** (`Site`, `Building`, `Floor`, `FacilityUnit`, composite FKs, `FacilitiesModule`, `/facilities` Next.js UI).
-- **Milestones 2–5 (Facilities, Assets, Work Orders, Maintenance Schedules, Notifications)**: **NOT STARTED** (Architecture planned).
+- **Milestone 2A (Facilities & Spatial Hierarchy Management — FEAT-006)**: **100% COMPLETE** (merged on `main` via PR `#114`).
+- **Milestone 2B (Equipment Asset Catalog & Lifecycle Tracking — FEAT-007)**: **IMPLEMENTATION COMPLETE (Pending Cumulative PR Merge into `main`)** (`AssetCategory`, `Asset`, `AssetLifecycleHistory`, composite FKs, `AssetsModule`, `/assets` & `/assets/[id]` Next.js UI).
+- **Milestones 3–5 (Work Orders, Maintenance Schedules, Notifications, Analytics)**: **NOT STARTED** (Architecture planned).
 
 ---
 

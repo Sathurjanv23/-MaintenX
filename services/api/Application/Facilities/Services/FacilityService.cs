@@ -4,6 +4,7 @@ using System.Data;
 using MaintenX.Api.Application.Authorization.Contracts;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
@@ -267,6 +268,11 @@ public sealed class FacilityService : IFacilityService
             if (hasActiveBuildings)
                 return FacilityOperationResult<SiteResponse>.Conflict("Cannot archive a site that still has active buildings.", "ACTIVE_CHILDREN_EXIST");
 
+            var hasActiveAssets = await _dbContext.Assets.AsNoTracking()
+                .AnyAsync(a => a.TenantId == auth.TenantId && a.SiteId == siteId && a.Status != AssetStatus.Archived, ct);
+            if (hasActiveAssets)
+                return FacilityOperationResult<SiteResponse>.Conflict("Cannot archive a site that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!site.Archive(now)) return FacilityOperationResult<SiteResponse>.Ok(MapSite(site));
 
@@ -434,6 +440,11 @@ public sealed class FacilityService : IFacilityService
                 .AnyAsync(f => f.TenantId == auth.TenantId && f.BuildingId == buildingId && f.Status == FacilityLifecycleStatus.Active, ct);
             if (hasActiveFloors)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Cannot archive a building that still has active floors.", "ACTIVE_CHILDREN_EXIST");
+
+            var hasActiveAssets = await _dbContext.Assets.AsNoTracking()
+                .AnyAsync(a => a.TenantId == auth.TenantId && a.BuildingId == buildingId && a.Status != AssetStatus.Archived, ct);
+            if (hasActiveAssets)
+                return FacilityOperationResult<BuildingResponse>.Conflict("Cannot archive a building that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!building.Archive(now)) return FacilityOperationResult<BuildingResponse>.Ok(MapBuilding(building));
@@ -623,6 +634,11 @@ public sealed class FacilityService : IFacilityService
             if (hasActiveUnits)
                 return FacilityOperationResult<FloorResponse>.Conflict("Cannot archive a floor that still has active units.", "ACTIVE_CHILDREN_EXIST");
 
+            var hasActiveAssets = await _dbContext.Assets.AsNoTracking()
+                .AnyAsync(a => a.TenantId == auth.TenantId && a.FloorId == floorId && a.Status != AssetStatus.Archived, ct);
+            if (hasActiveAssets)
+                return FacilityOperationResult<FloorResponse>.Conflict("Cannot archive a floor that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!floor.Archive(now)) return FacilityOperationResult<FloorResponse>.Ok(MapFloor(floor));
 
@@ -792,6 +808,11 @@ public sealed class FacilityService : IFacilityService
             if (unit.Version != expectedVersion)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Unit was modified concurrently.", "CONCURRENCY_CONFLICT");
 
+            var hasActiveAssets = await _dbContext.Assets.AsNoTracking()
+                .AnyAsync(a => a.TenantId == auth.TenantId && a.FacilityUnitId == unitId && a.Status != AssetStatus.Archived, ct);
+            if (hasActiveAssets)
+                return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!unit.Archive(now)) return FacilityOperationResult<FacilityUnitResponse>.Ok(MapUnit(unit));
 
@@ -815,6 +836,11 @@ public sealed class FacilityService : IFacilityService
             if (unit is null) return FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.");
             if (unit.Version != expectedVersion)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Unit was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var hasActiveAssets = await _dbContext.Assets.AsNoTracking()
+                .AnyAsync(a => a.TenantId == auth.TenantId && a.FacilityUnitId == unitId && a.Status != AssetStatus.Archived, ct);
+            if (hasActiveAssets)
+                return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
 
             var floor = await _dbContext.Floors.AsNoTracking()
                 .FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == unit.FloorId, ct);

@@ -13,6 +13,18 @@ import type {
   UserTenantMembership,
 } from "./auth-types";
 import type {
+  AssetCategoryResponse,
+  AssetLifecycleHistoryResponse,
+  AssetResponse,
+  AssetStatus,
+  ChangeAssetStatusRequest,
+  CreateAssetCategoryRequest,
+  CreateAssetRequest,
+  MoveAssetLocationRequest,
+  UpdateAssetRequest,
+  WarrantyStatus,
+} from "./assets-types";
+import type {
   BuildingResponse,
   CreateBuildingRequest,
   CreateFacilityUnitRequest,
@@ -366,6 +378,139 @@ export class ApiClient {
     return this.request<FacilityUnitResponse>(
       `/api/v1/units/${unitId}/archive`,
       { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async listAssetCategories(
+    tenantId: string,
+    params?: { page?: number; pageSize?: number; search?: string; status?: string }
+  ): Promise<PagedResult<AssetCategoryResponse>> {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.pageSize) sp.set("pageSize", String(params.pageSize));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.status) sp.set("status", params.status);
+    const qs = sp.toString();
+    return this.request<PagedResult<AssetCategoryResponse>>(
+      `/api/v1/asset-categories${qs ? `?${qs}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createAssetCategory(tenantId: string, payload: CreateAssetCategoryRequest): Promise<AssetCategoryResponse> {
+    return this.request<AssetCategoryResponse>(
+      "/api/v1/asset-categories",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveAssetCategory(tenantId: string, categoryId: string, expectedVersion: number): Promise<AssetCategoryResponse> {
+    return this.request<AssetCategoryResponse>(
+      `/api/v1/asset-categories/${categoryId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async listAssets(
+    tenantId: string,
+    params?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      categoryId?: string;
+      siteId?: string;
+      status?: AssetStatus;
+      warrantyStatus?: WarrantyStatus;
+    }
+  ): Promise<PagedResult<AssetResponse>> {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.pageSize) sp.set("pageSize", String(params.pageSize));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.categoryId) sp.set("categoryId", params.categoryId);
+    if (params?.siteId) sp.set("siteId", params.siteId);
+    if (params?.status) sp.set("status", params.status);
+    if (params?.warrantyStatus) sp.set("warrantyStatus", params.warrantyStatus);
+    const qs = sp.toString();
+    return this.request<PagedResult<AssetResponse>>(
+      `/api/v1/assets${qs ? `?${qs}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAsset(tenantId: string, assetId: string): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAssetByTag(tenantId: string, assetTag: string): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/by-tag/${encodeURIComponent(assetTag)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createAsset(tenantId: string, payload: CreateAssetRequest): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      "/api/v1/assets",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async updateAsset(tenantId: string, assetId: string, payload: UpdateAssetRequest): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}`,
+      { method: "PATCH", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async changeAssetStatus(tenantId: string, assetId: string, payload: ChangeAssetStatusRequest): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}/status`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async moveAssetLocation(tenantId: string, assetId: string, payload: MoveAssetLocationRequest): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}/move`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveAsset(tenantId: string, assetId: string, expectedVersion: number, reason?: string): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
+      { authenticated: true }
+    );
+  }
+
+  async restoreAsset(tenantId: string, assetId: string, expectedVersion: number, reason?: string): Promise<AssetResponse> {
+    return this.request<AssetResponse>(
+      `/api/v1/assets/${assetId}/restore`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
+      { authenticated: true }
+    );
+  }
+
+  async listAssetHistory(tenantId: string, assetId: string, page = 1, pageSize = 25): Promise<PagedResult<AssetLifecycleHistoryResponse>> {
+    return this.request<PagedResult<AssetLifecycleHistoryResponse>>(
+      `/api/v1/assets/${assetId}/history?page=${page}&pageSize=${pageSize}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
       { authenticated: true }
     );
   }

@@ -42,6 +42,8 @@ public static class PermissionCatalog
         public static readonly PermissionKey AuditRead = PermissionKey.Parse("tenant.audit.read");
         public static readonly PermissionKey FacilitiesRead = PermissionKey.Parse("tenant.facilities.read");
         public static readonly PermissionKey FacilitiesManage = PermissionKey.Parse("tenant.facilities.manage");
+        public static readonly PermissionKey AssetsRead = PermissionKey.Parse("tenant.assets.read");
+        public static readonly PermissionKey AssetsManage = PermissionKey.Parse("tenant.assets.manage");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -72,7 +74,9 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.OwnershipTransfer, "Transfer primary organization ownership to another active member."),
             new PermissionDefinition(Tenant.AuditRead, "View tenant-scoped audit events for the target tenant."),
             new PermissionDefinition(Tenant.FacilitiesRead, "View tenant sites, buildings, floors, units, and facility hierarchy."),
-            new PermissionDefinition(Tenant.FacilitiesManage, "Create, update, archive, and restore tenant sites, buildings, floors, and units.")
+            new PermissionDefinition(Tenant.FacilitiesManage, "Create, update, archive, and restore tenant sites, buildings, floors, and units."),
+            new PermissionDefinition(Tenant.AssetsRead, "View tenant equipment assets, categories, warranty metadata, and lifecycle history."),
+            new PermissionDefinition(Tenant.AssetsManage, "Create, update, move, transition, archive, and restore tenant assets and asset categories.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);
