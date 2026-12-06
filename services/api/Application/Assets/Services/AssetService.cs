@@ -4,6 +4,7 @@ using System.Data;
 using MaintenX.Api.Application.Assets.Contracts;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Application.WorkOrders.Services;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
@@ -17,34 +18,50 @@ public sealed class AssetService : IAssetService
 {
     private readonly MaintenXDbContext _dbContext;
     private readonly ITenantPermissionEvaluator _permissionEvaluator;
+    private readonly ISiteAccessEvaluator _siteAccessEvaluator;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AssetService> _logger;
 
     public AssetService(
         MaintenXDbContext dbContext,
         ITenantPermissionEvaluator permissionEvaluator,
+        ISiteAccessEvaluator siteAccessEvaluator,
         TimeProvider timeProvider,
         ILogger<AssetService> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
+        _siteAccessEvaluator = siteAccessEvaluator ?? throw new ArgumentNullException(nameof(siteAccessEvaluator));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    private async Task<(bool Allowed, Guid TenantId, Guid ActorUserId, AssetOperationResult<T>? Error)> AuthorizeAsync<T>(
+    private sealed record AssetAuthContext(
+        Guid TenantId,
+        Guid ActorUserId,
+        Guid MembershipId,
+        TenantMembershipRole TenantRole);
+
+    private async Task<(bool Allowed, Guid TenantId, Guid ActorUserId, AssetAuthContext Context, AssetOperationResult<T>? Error)> AuthorizeAsync<T>(
         PermissionKey requiredPermission,
         CancellationToken ct)
     {
         var eval = await _permissionEvaluator.EvaluateAsync(requiredPermission, cancellationToken: ct);
-        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
+        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
         {
-            return (false, Guid.Empty, Guid.Empty, AssetOperationResult<T>.Forbidden(
+            return (false, Guid.Empty, Guid.Empty, default!, AssetOperationResult<T>.Forbidden(
                 eval.DenialReason ?? "You do not have permission to perform this asset operation."));
         }
 
-        return (true, eval.TenantId.Value, eval.UserId.Value, null);
+        var ctx = new AssetAuthContext(eval.TenantId.Value, eval.UserId.Value, eval.MembershipId.Value, eval.TenantRole.Value);
+        return (true, eval.TenantId.Value, eval.UserId.Value, ctx, null);
     }
+
+    private Task<bool> HasSiteAccessAsync(AssetAuthContext ctx, Guid siteId, CancellationToken ct) =>
+        _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.TenantRole, siteId, ct);
+
+    private Task<IReadOnlySet<Guid>?> GetAuthorizedSiteIdsAsync(AssetAuthContext ctx, CancellationToken ct) =>
+        _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(ctx.TenantId, ctx.MembershipId, ctx.TenantRole, ct);
 
     /// <summary>
     /// Shares the same per-tenant advisory lock key as FacilityService so facility archive
@@ -269,7 +286,18 @@ public sealed class AssetService : IAssetService
         if (!auth.Allowed) return auth.Error!;
 
         var (page, pageSize) = NormalizePaging(query.Page, query.PageSize);
+        var authorizedSites = await GetAuthorizedSiteIdsAsync(auth.Context, ct);
+        if (authorizedSites is not null && authorizedSites.Count == 0)
+        {
+            return AssetOperationResult<PagedResult<AssetResponse>>.Ok(
+                new PagedResult<AssetResponse>(Array.Empty<AssetResponse>(), page, pageSize, 0));
+        }
+
         var q = _dbContext.Assets.AsNoTracking().Where(a => a.TenantId == auth.TenantId);
+        if (authorizedSites is not null)
+        {
+            q = q.Where(a => authorizedSites.Contains(a.SiteId));
+        }
 
         if (query.CategoryId.HasValue) q = q.Where(a => a.CategoryId == query.CategoryId.Value);
         if (query.SiteId.HasValue) q = q.Where(a => a.SiteId == query.SiteId.Value);
@@ -329,6 +357,9 @@ public sealed class AssetService : IAssetService
             .FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
         if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
 
+        if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+            return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
+
         var mapped = await MapAssetsAsync(auth.TenantId, new[] { asset }, TodayUtc(), ct);
         return AssetOperationResult<AssetResponse>.Ok(mapped[0]);
     }
@@ -352,6 +383,9 @@ public sealed class AssetService : IAssetService
             .FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.AssetTag == normalizedTag, ct);
         if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
 
+        if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+            return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
+
         var mapped = await MapAssetsAsync(auth.TenantId, new[] { asset }, TodayUtc(), ct);
         return AssetOperationResult<AssetResponse>.Ok(mapped[0]);
     }
@@ -366,6 +400,9 @@ public sealed class AssetService : IAssetService
 
         return await ExecuteMutationAsync(auth.TenantId, async () =>
         {
+            if (!await HasSiteAccessAsync(auth.Context, request.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
+
             var normalizedTag = Asset.NormalizeAndValidateAssetTag(request.AssetTag);
             var tagExists = await _dbContext.Assets.AsNoTracking()
                 .AnyAsync(a => a.TenantId == auth.TenantId && a.AssetTag == normalizedTag, ct);
@@ -416,6 +453,8 @@ public sealed class AssetService : IAssetService
         {
             var asset = await _dbContext.Assets.FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -470,6 +509,8 @@ public sealed class AssetService : IAssetService
         {
             var asset = await _dbContext.Assets.FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -514,6 +555,10 @@ public sealed class AssetService : IAssetService
         {
             var asset = await _dbContext.Assets.FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
+            if (!await HasSiteAccessAsync(auth.Context, request.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for the destination site.", "SITE_ACCESS_DENIED");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -566,6 +611,8 @@ public sealed class AssetService : IAssetService
         {
             var asset = await _dbContext.Assets.FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -606,6 +653,8 @@ public sealed class AssetService : IAssetService
         {
             var asset = await _dbContext.Assets.FirstOrDefaultAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+                return AssetOperationResult<AssetResponse>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -649,9 +698,13 @@ public sealed class AssetService : IAssetService
         var auth = await AuthorizeAsync<PagedResult<AssetLifecycleHistoryResponse>>(PermissionCatalog.Tenant.AssetsRead, ct);
         if (!auth.Allowed) return auth.Error!;
 
-        var exists = await _dbContext.Assets.AsNoTracking()
-            .AnyAsync(a => a.TenantId == auth.TenantId && a.Id == assetId, ct);
-        if (!exists) return AssetOperationResult<PagedResult<AssetLifecycleHistoryResponse>>.NotFound("Asset was not found.");
+        var asset = await _dbContext.Assets.AsNoTracking()
+            .Where(a => a.TenantId == auth.TenantId && a.Id == assetId)
+            .Select(a => new { a.Id, a.SiteId })
+            .FirstOrDefaultAsync(ct);
+        if (asset is null) return AssetOperationResult<PagedResult<AssetLifecycleHistoryResponse>>.NotFound("Asset was not found.");
+        if (!await HasSiteAccessAsync(auth.Context, asset.SiteId, ct))
+            return AssetOperationResult<PagedResult<AssetLifecycleHistoryResponse>>.Forbidden("You do not have site access for this asset.", "SITE_ACCESS_DENIED");
 
         var (normPage, normSize) = NormalizePaging(page, pageSize);
         var q = _dbContext.AssetLifecycleHistories.AsNoTracking()
