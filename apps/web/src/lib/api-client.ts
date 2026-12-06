@@ -73,9 +73,9 @@ export class ApiClient {
   private async request<T>(
     endpoint: string,
     options?: RequestInit,
-    config?: { authenticated?: boolean; skipRefreshRetry?: boolean }
+    config?: { authenticated?: boolean; skipRefreshRetry?: boolean; sameOriginBff?: boolean }
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const url = config?.sameOriginBff ? endpoint : `${this.baseUrl}${endpoint}`;
     const authenticated = config?.authenticated ?? false;
 
     const executeFetch = async (overrideToken?: string | null): Promise<Response> => {
@@ -95,6 +95,7 @@ export class ApiClient {
       return fetch(url, {
         ...options,
         headers,
+        credentials: config?.sameOriginBff ? "same-origin" : options?.credentials,
         cache: "no-store",
       });
     };
@@ -178,39 +179,42 @@ export class ApiClient {
   }
 
   async login(payload: LoginRequest): Promise<LoginResponse> {
-    return this.request<LoginResponse>("/api/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async refresh(refreshToken: string): Promise<RefreshTokenResponse> {
-    return this.request<RefreshTokenResponse>(
-      "/api/v1/auth/refresh",
+    return this.request<LoginResponse>(
+      "/api/auth/login",
       {
         method: "POST",
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify(payload),
       },
-      { skipRefreshRetry: true }
+      { sameOriginBff: true, skipRefreshRetry: true }
+    );
+  }
+
+  async refresh(): Promise<RefreshTokenResponse> {
+    return this.request<RefreshTokenResponse>(
+      "/api/auth/refresh",
+      {
+        method: "POST",
+      },
+      { sameOriginBff: true, skipRefreshRetry: true }
     );
   }
 
   async logout(): Promise<void> {
     await this.request<void>(
-      "/api/v1/auth/logout",
+      "/api/auth/logout",
       { method: "POST" },
-      { authenticated: true, skipRefreshRetry: true }
+      { authenticated: true, skipRefreshRetry: true, sameOriginBff: true }
     );
   }
 
   async changePassword(payload: ChangePasswordRequest): Promise<PasswordMutationResponse> {
     return this.request<PasswordMutationResponse>(
-      "/api/v1/auth/change-password",
+      "/api/auth/change-password",
       {
         method: "POST",
         body: JSON.stringify(payload),
       },
-      { authenticated: true }
+      { authenticated: true, sameOriginBff: true }
     );
   }
 

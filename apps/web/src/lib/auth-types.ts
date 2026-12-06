@@ -14,14 +14,10 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   accessToken: string;
-  refreshToken: string;
   expiresInSeconds: number;
   tokenType: string;
   sessionId: string;
-}
-
-export interface RefreshTokenRequest {
-  refreshToken: string;
+  email: string;
 }
 
 export type RefreshTokenResponse = LoginResponse;
@@ -52,7 +48,6 @@ export interface EmailVerificationConfirmResponse {
 export interface AuthSession {
   email: string;
   accessToken: string;
-  refreshToken: string;
   sessionId: string;
   expiresAtMs: number;
 }

@@ -15,6 +15,7 @@ import type {
 interface AuthSessionContextValue {
   session: AuthSession | null;
   isAuthenticated: boolean;
+  isInitializing: boolean;
   isBusy: boolean;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<RegisterResponse>;
@@ -29,9 +30,9 @@ const AuthSessionContext = createContext<AuthSessionContextValue | undefined>(un
 
 export function AuthSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
 
-  // Ref keeps latest in-memory tokens accessible to the single-flight 401 interceptor
   const sessionRef = useRef<AuthSession | null>(null);
   sessionRef.current = session;
 
@@ -41,17 +42,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const refreshSession = useCallback(async (): Promise<string | null> => {
-    const current = sessionRef.current;
-    if (!current?.refreshToken) {
-      return null;
-    }
-
     try {
-      const rotated = await apiClient.refresh(current.refreshToken);
+      const rotated = await apiClient.refresh();
       const updated: AuthSession = {
-        email: current.email,
+        email: rotated.email || sessionRef.current?.email || "",
         accessToken: rotated.accessToken,
-        refreshToken: rotated.refreshToken,
         sessionId: rotated.sessionId,
         expiresAtMs: Date.now() + rotated.expiresInSeconds * 1000,
       };
@@ -71,6 +66,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       onUnauthorized: clearSessionState,
     });
 
+    // Silently restore in-memory access token on reload/deep-link via HttpOnly refresh cookie
+    refreshSession().finally(() => {
+      setIsInitializing(false);
+    });
+
     return () => {
       apiClient.configureAuthHooks(null);
     };
@@ -81,9 +81,8 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     try {
       const result = await apiClient.login(payload);
       const nextSession: AuthSession = {
-        email: payload.email.trim().toLowerCase(),
+        email: result.email || payload.email.trim().toLowerCase(),
         accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
         sessionId: result.sessionId,
         expiresAtMs: Date.now() + result.expiresInSeconds * 1000,
       };
@@ -106,9 +105,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   const logout = useCallback(async () => {
     setIsBusy(true);
     try {
-      if (sessionRef.current?.accessToken) {
-        await apiClient.logout().catch(() => undefined);
-      }
+      await apiClient.logout().catch(() => undefined);
     } finally {
       clearSessionState();
       setIsBusy(false);
@@ -120,7 +117,6 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       setIsBusy(true);
       try {
         await apiClient.changePassword(payload);
-        // Backend revokes all active sessions on password change
         clearSessionState();
       } finally {
         setIsBusy(false);
@@ -141,6 +137,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     () => ({
       session,
       isAuthenticated: Boolean(session?.accessToken),
+      isInitializing,
       isBusy,
       login,
       register,
@@ -152,6 +149,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     }),
     [
       session,
+      isInitializing,
       isBusy,
       login,
       register,

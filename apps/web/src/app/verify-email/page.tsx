@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuthSession } from "@/components/auth/AuthSessionContext";
 import { ApiClientError } from "@/lib/api-client";
 
@@ -9,6 +9,18 @@ export default function VerifyEmailPage() {
   const [token, setToken] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get("token");
+      if (urlToken) {
+        setToken(urlToken);
+        // Strip secret token from URL immediately to prevent referrer/history leakage
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, []);
 
   const handleRequest = async () => {
     setError(null);

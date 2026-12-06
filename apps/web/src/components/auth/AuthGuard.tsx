@@ -1,23 +1,27 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthSession } from "./AuthSessionContext";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuthSession();
+  const { isAuthenticated, isInitializing } = useAuthSession();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.replace("/login");
+    if (!isInitializing && !isAuthenticated) {
+      const next = pathname && pathname.startsWith("/") ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/login${next}`);
     }
-  }, [isAuthenticated, router]);
+  }, [isInitializing, isAuthenticated, pathname, router]);
 
-  if (!isAuthenticated) {
+  if (isInitializing || !isAuthenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
-        <p className="text-sm">Redirecting to sign in...</p>
+        <p className="text-sm">
+          {isInitializing ? "Restoring session..." : "Redirecting to sign in..."}
+        </p>
       </div>
     );
   }
