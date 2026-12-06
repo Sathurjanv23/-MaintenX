@@ -753,6 +753,127 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tenant_memberships_users_user_id");
                 });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Facilities.Site", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<string>("AddressLine1").HasMaxLength(250).HasColumnType("character varying(250)").HasColumnName("address_line_1");
+                    b.Property<string>("City").HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("city");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<string>("ContactEmail").HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("contact_email");
+                    b.Property<string>("ContactName").HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("contact_name");
+                    b.Property<string>("ContactPhone").HasMaxLength(40).HasColumnType("character varying(40)").HasColumnName("contact_phone");
+                    b.Property<string>("Country").HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("country");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<string>("PostalCode").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("postal_code");
+                    b.Property<string>("StateProvince").HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("state_province");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("TimeZoneId").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("time_zone_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_sites");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_sites_tenant_id_id");
+                    b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_sites_tenant_id_code");
+                    b.HasIndex("TenantId", "Status").HasDatabaseName("ix_sites_tenant_id_status");
+                    b.ToTable("sites", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_sites_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_sites_status", "status IN ('Active', 'Archived')");
+                            t.HasCheckConstraint("ck_sites_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_sites_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Tenants.Tenant", null).WithMany().HasForeignKey("TenantId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_sites_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Facilities.Building", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_buildings");
+                    b.HasAlternateKey("TenantId", "SiteId", "Id").HasName("ak_buildings_tenant_id_site_id_id");
+                    b.HasIndex("TenantId", "SiteId", "Code").IsUnique().HasDatabaseName("ix_buildings_tenant_id_site_id_code");
+                    b.HasIndex("TenantId", "SiteId", "Status").HasDatabaseName("ix_buildings_tenant_id_site_id_status");
+                    b.ToTable("buildings", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_buildings_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_buildings_status", "status IN ('Active', 'Archived')");
+                            t.HasCheckConstraint("ck_buildings_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_buildings_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_buildings_sites_tenant_id_site_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Facilities.Floor", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<Guid>("BuildingId").HasColumnType("uuid").HasColumnName("building_id");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<int>("FloorNumber").HasColumnType("integer").HasColumnName("floor_number");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_floors");
+                    b.HasAlternateKey("TenantId", "SiteId", "BuildingId", "Id").HasName("ak_floors_tenant_id_site_id_building_id_id");
+                    b.HasIndex("TenantId", "BuildingId", "Code").IsUnique().HasDatabaseName("ix_floors_tenant_id_building_id_code");
+                    b.HasIndex("TenantId", "BuildingId", "FloorNumber").IsUnique().HasDatabaseName("ix_floors_tenant_id_building_id_floor_number");
+                    b.ToTable("floors", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_floors_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_floors_number_range", "floor_number >= -20 AND floor_number <= 200");
+                            t.HasCheckConstraint("ck_floors_status", "status IN ('Active', 'Archived')");
+                            t.HasCheckConstraint("ck_floors_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_floors_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Building", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId").HasPrincipalKey("TenantId", "SiteId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_floors_buildings_tenant_id_site_id_building_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Facilities.FacilityUnit", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<Guid>("BuildingId").HasColumnType("uuid").HasColumnName("building_id");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<Guid>("FloorId").HasColumnType("uuid").HasColumnName("floor_id");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("UnitType").IsRequired().HasMaxLength(50).HasColumnType("character varying(50)").HasColumnName("unit_type");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_facility_units");
+                    b.HasIndex("TenantId", "FloorId", "Code").IsUnique().HasDatabaseName("ix_facility_units_tenant_id_floor_id_code");
+                    b.HasIndex("TenantId", "FloorId", "Status").HasDatabaseName("ix_facility_units_tenant_id_floor_id_status");
+                    b.ToTable("facility_units", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_facility_units_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_facility_units_status", "status IN ('Active', 'Archived')");
+                            t.HasCheckConstraint("ck_facility_units_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_facility_units_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_facility_units_floors_tenant_id_site_id_building_id_floor_id");
+                });
 #pragma warning restore 612, 618
         }
     }
