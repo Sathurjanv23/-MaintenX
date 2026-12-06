@@ -2,6 +2,7 @@ namespace MaintenX.Api.Application.Authorization;
 
 using MaintenX.Api.Application.Authorization.Policies;
 using MaintenX.Api.Application.Authorization.Services;
+using MaintenX.Api.Common.Modules;
 using MaintenX.Api.Domain.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public static class AuthorizationServiceExtensions
         // Policy authorization handlers
         services.AddScoped<IAuthorizationHandler, PlatformPermissionHandler>();
         services.AddScoped<IAuthorizationHandler, TenantPermissionHandler>();
+        services.AddSingleton<IModule, PlatformAdminModule>();
 
         // Configure declarative permission policies
         services.AddAuthorization(options =>
