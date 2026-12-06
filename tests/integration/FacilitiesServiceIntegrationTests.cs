@@ -71,27 +71,31 @@ public sealed class FacilitiesServiceIntegrationTests : IAsyncLifetime
 
     private sealed class StubEvaluator : ITenantPermissionEvaluator
     {
-        private readonly TenantContext _ctx;
+        private readonly Guid _tenantId;
+        private readonly Guid _userId;
+        private readonly TenantMembershipRole _role;
         private readonly bool _canManage;
 
         public StubEvaluator(Guid tenantId, Guid userId, TenantMembershipRole role, bool canManage)
         {
-            _ctx = new TenantContext(tenantId, "fac-svc", "Facility Service Org", userId, Guid.NewGuid(), role, TenantMembershipStatus.Active, DateTime.UtcNow);
+            _tenantId = tenantId;
+            _userId = userId;
+            _role = role;
             _canManage = canManage;
         }
 
-        public Task<PermissionEvaluationResult> EvaluateCurrentAsync(PermissionKey requiredPermission, CancellationToken cancellationToken = default)
+        public Task<PermissionEvaluationResult> EvaluateAsync(
+            PermissionKey? permission,
+            Guid? expectedTenantId = null,
+            CancellationToken cancellationToken = default)
         {
-            if (requiredPermission == PermissionCatalog.Tenant.FacilitiesManage && !_canManage)
+            if (permission == PermissionCatalog.Tenant.FacilitiesManage && !_canManage)
             {
-                return Task.FromResult(PermissionEvaluationResult.Denied(PermissionEvaluationFailureReason.InsufficientPermissions, "Denied"));
+                return Task.FromResult(PermissionEvaluationResult.DenyTenant("Denied", permission, _tenantId));
             }
 
-            return Task.FromResult(PermissionEvaluationResult.Allowed(_ctx));
+            return Task.FromResult(PermissionEvaluationResult.AllowTenant(_userId, _tenantId, Guid.NewGuid(), _role, permission ?? PermissionCatalog.Tenant.FacilitiesRead));
         }
-
-        public Task<PermissionEvaluationResult> EvaluateForTenantAsync(Guid tenantId, PermissionKey requiredPermission, CancellationToken cancellationToken = default)
-            => EvaluateCurrentAsync(requiredPermission, cancellationToken);
     }
 
     [Fact]

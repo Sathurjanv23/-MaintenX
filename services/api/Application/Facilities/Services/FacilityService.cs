@@ -36,14 +36,14 @@ public sealed class FacilityService : IFacilityService
         PermissionKey requiredPermission,
         CancellationToken ct)
     {
-        var eval = await _permissionEvaluator.EvaluateCurrentAsync(requiredPermission, ct);
-        if (!eval.IsAllowed || eval.TenantContext is null)
+        var eval = await _permissionEvaluator.EvaluateAsync(requiredPermission, cancellationToken: ct);
+        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
         {
             return (false, Guid.Empty, Guid.Empty, FacilityOperationResult<T>.Forbidden(
                 eval.DenialReason ?? "You do not have permission to perform this facility operation."));
         }
 
-        return (true, eval.TenantContext.TenantId, eval.TenantContext.UserId, null);
+        return (true, eval.TenantId.Value, eval.UserId.Value, null);
     }
 
     private async Task AcquireTenantFacilityLockAsync(Guid tenantId, CancellationToken ct)
