@@ -98,6 +98,7 @@ public sealed class AssetsHttpApiIntegrationTests : IAsyncLifetime
         Guid tenantId;
         using (var db = CreateDbContext())
         {
+            using var bypass = db.CreatePrivilegedTenantBypassScope("Seed tenant and membership for HTTP test");
             var user = await db.Users.SingleAsync(u => u.Email == email);
             var tenant = Tenant.Create(slug, $"Org {slug}", TenantStatus.Active);
             db.Tenants.Add(tenant);

@@ -99,8 +99,13 @@ public sealed class AssetsServiceIntegrationTests : IAsyncLifetime
         var facSvc = new FacilityService(db, new StubEvaluator(tenant.Id, ownerId, TenantMembershipRole.Owner), TimeProvider.System, NullLogger<FacilityService>.Instance);
         var astSvc = new AssetService(db, new StubEvaluator(tenant.Id, ownerId, TenantMembershipRole.Owner), TimeProvider.System, NullLogger<AssetService>.Instance);
 
-        var site = (await facSvc.CreateSiteAsync(new CreateSiteRequest("HQ", "Headquarters"))).Data!;
-        var cat = (await astSvc.CreateCategoryAsync(new CreateAssetCategoryRequest("HVAC", "HVAC Systems"))).Data!;
+        var siteRes = await facSvc.CreateSiteAsync(new CreateSiteRequest("HQ", "Headquarters"));
+        Assert.True(siteRes.IsSuccess, siteRes.ErrorMessage);
+        var site = siteRes.Data!;
+
+        var catRes = await astSvc.CreateCategoryAsync(new CreateAssetCategoryRequest("HVAC", "HVAC Systems"));
+        Assert.True(catRes.IsSuccess, catRes.ErrorMessage);
+        var cat = catRes.Data!;
 
         var created = await astSvc.CreateAssetAsync(new CreateAssetRequest(
             cat.Id, "AHU-01", "Air Handler 1", site.Id,
