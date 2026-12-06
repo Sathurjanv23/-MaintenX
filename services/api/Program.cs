@@ -1,3 +1,4 @@
+using MaintenX.Api.Application.Assets;
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities;
@@ -35,6 +36,9 @@ builder.Services.AddMaintenXAuthorization();
 
 // 7. Facilities & Spatial Hierarchy Module
 builder.Services.AddMaintenXFacilities();
+
+// 8. Equipment Asset Catalog & Lifecycle Module
+builder.Services.AddAssetsModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
