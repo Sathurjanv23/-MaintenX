@@ -21,7 +21,8 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 1B (Authentication & Session Backend)**: **100% COMPLETE** (FEAT-002 Tasks T1 through T8).
 - **Milestone 1C (Multi-Tenancy Architecture & Management)**: **100% COMPLETE** (FEAT-003 merged on `main`).
 - **Milestone 1D (RBAC, Platform Admin & Tenant Membership Management)**: **100% COMPLETE** (FEAT-004 merged on `main` via PR `#84`).
-- **Milestone 1E (Next.js Web Auth UI & Email Verification Security Prerequisite)**: **IMPLEMENTATION COMPLETE (Pending Stacked PR Merges `#88`–`#92` into `main`)**.
+- **Milestone 1E (Next.js Web Auth UI & Email Verification Security Prerequisite)**: **100% COMPLETE** (merged on `main` via PR `#97`).
+- **Milestone 2A (Facilities & Spatial Hierarchy Management — FEAT-006)**: **IMPLEMENTATION COMPLETE (Pending Cumulative PR Merge into `main`)** (`Site`, `Building`, `Floor`, `FacilityUnit`, composite FKs, `FacilitiesModule`, `/facilities` Next.js UI).
 - **Milestones 2–5 (Facilities, Assets, Work Orders, Maintenance Schedules, Notifications)**: **NOT STARTED** (Architecture planned).
 
 ---
@@ -156,13 +157,12 @@ Every stage of development has been delivered through strictly reviewed, atomic 
 
 ## 6. Testing & CI Pipeline Audit
 
-### Latest Verified Test Execution Counts (`FEAT-005` Final Acceptance / `docs/005-07-feat-005-final-acceptance`)
+### Latest Verified Test Execution Counts (`FEAT-006` / `docs/006-07-feat-006-completion`)
 - **Backend Build (`MaintenX.sln` Release)**: **0 Errors, 0 Warnings**.
-- **EF Core Model Consistency**: `0` pending model changes.
-- **Backend Unit Tests (`MaintenX.UnitTests.csproj`)**: **779 passed**, 0 failed, 0 skipped.
-- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **438 passed**, 0 failed, 0 skipped (PostgreSQL 16).
-- **Total Backend Tests**: **1,217 passed (100%)**.
-- **Web Frontend (`apps/web`)**: `pnpm run lint` (0 warnings/errors), `pnpm test` (**9 passed**, 0 failed), & `pnpm run build` (Next.js 14.2.35 production build passed across 12 routes including BFF `/api/auth/*` and `/workspaces`).
+- **Backend Unit Tests (`MaintenX.UnitTests.csproj`)**: **785 passed**, 0 failed, 0 skipped (779 baseline + 5 `FacilitiesDomainTests` + 1 `FacilitiesPermissionTests`).
+- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **442 passed**, 0 failed, 0 skipped (438 baseline + 4 new Facilities PostgreSQL 16 integration tests).
+- **Total Backend Tests**: **1,227 passed (100%)**.
+- **Web Frontend (`apps/web`)**: `pnpm run lint` (0 warnings/errors), `pnpm test` (**12 passed**, 0 failed), & `pnpm run build` (Next.js 14.2.35 production build passed across 13 routes including `/facilities`).
 - **Docker Compose**: `docker compose config --quiet` exited `0`.
 - **CI Workflow Status**: All 4 GitHub Actions jobs (`Backend Build & Tests (.NET 10)`, `Frontend Lint & Build (Next.js)`, `Flutter Lint & Tests (Mobile)`, `Validate Docker Compose`) passing on `main` (`6018b8f`).
 
