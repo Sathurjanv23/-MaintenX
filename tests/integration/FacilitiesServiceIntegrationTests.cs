@@ -5,7 +5,9 @@ using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
 using MaintenX.Api.Application.Facilities.Services;
 using MaintenX.Api.Application.Tenancy.Context;
+using MaintenX.Api.Application.WorkOrders.Contracts;
 using MaintenX.Api.Application.WorkOrders.Services;
+using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
@@ -229,24 +231,28 @@ public sealed class FacilitiesServiceIntegrationTests : IAsyncLifetime
     {
         var now = DateTime.UtcNow;
         var tenant = Tenant.Create("fac-site-acl", "Site ACL Fac Org", TenantStatus.Active);
-        var ownerUser = MaintenX.Api.Domain.Identity.UserAccount.Create("fac-owner@example.com", "Fac Owner", "hash", now);
-        var memberUser = MaintenX.Api.Domain.Identity.UserAccount.Create("fac-member@example.com", "Fac Member", "hash", now);
-        var ownerMembership = TenantMembership.Create(tenant.Id, ownerUser.Id, TenantMembershipRole.Owner, now, now);
-        var memberMembership = TenantMembership.Create(tenant.Id, memberUser.Id, TenantMembershipRole.Member, now, now);
+        var ownerUser = User.Create("fac-owner@example.com", "hash", UserStatus.Active, now);
+        var memberUser = User.Create("fac-member@example.com", "hash", UserStatus.Active, now);
+        var ownerMembership = TenantMembership.Create(tenant.Id, ownerUser.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
+        var memberMembership = TenantMembership.Create(tenant.Id, memberUser.Id, TenantMembershipRole.Member, TenantMembershipStatus.Active);
 
         using (var seedDb = CreateDbContext())
         {
             seedDb.Tenants.Add(tenant);
             seedDb.Users.AddRange(ownerUser, memberUser);
-            seedDb.TenantMemberships.AddRange(ownerMembership, memberMembership);
-            await seedDb.SaveChangesAsync();
+            using (var bypass = seedDb.CreatePrivilegedTenantBypassScope("Seed facility ACL test memberships"))
+            {
+                seedDb.TenantMemberships.AddRange(ownerMembership, memberMembership);
+                await seedDb.SaveChangesAsync();
+            }
         }
 
         var ownerAccessor = new TenantContextAccessor();
         ownerAccessor.SetContext(new TenantContext(tenant.Id, tenant.Slug, tenant.DisplayName, ownerUser.Id, ownerMembership.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
         using var ownerDb = CreateDbContext(ownerAccessor);
         var ownerEval = new StubEvaluator(tenant.Id, ownerUser.Id, TenantMembershipRole.Owner, true, ownerMembership.Id);
-        var ownerSvc = new FacilityService(ownerDb, ownerEval, new SiteAccessEvaluator(ownerDb, ownerEval, TimeProvider.System), TimeProvider.System, NullLogger<FacilityService>.Instance);
+        var siteAccessOwner = new SiteAccessEvaluator(ownerDb, ownerEval, TimeProvider.System);
+        var ownerSvc = new FacilityService(ownerDb, ownerEval, siteAccessOwner, TimeProvider.System, NullLogger<FacilityService>.Instance);
 
         var site1 = (await ownerSvc.CreateSiteAsync(new CreateSiteRequest("S1", "Site One"))).Data!;
         var bld1 = (await ownerSvc.CreateBuildingAsync(new CreateBuildingRequest(site1.Id, "B1", "Building One"))).Data!;
@@ -258,13 +264,8 @@ public sealed class FacilitiesServiceIntegrationTests : IAsyncLifetime
         var flr2 = (await ownerSvc.CreateFloorAsync(new CreateFloorRequest(bld2.Id, 1, "F2", "Floor Two"))).Data!;
         var unit2 = (await ownerSvc.CreateUnitAsync(new CreateFacilityUnitRequest(flr2.Id, "U2", "Unit Two", "Room"))).Data!;
 
-        var assignment = MaintenX.Api.Domain.WorkOrders.UserSiteAssignment.Create(
-            tenant.Id, memberUser.Id, memberMembership.Id, site1.Id, ownerUser.Id, now);
-        using (var assignDb = CreateDbContext(ownerAccessor))
-        {
-            assignDb.UserSiteAssignments.Add(assignment);
-            await assignDb.SaveChangesAsync();
-        }
+        var grant = await siteAccessOwner.GrantSiteAssignmentAsync(new GrantSiteAssignmentRequest(memberMembership.Id, site1.Id));
+        Assert.True(grant.IsSuccess, grant.ErrorMessage);
 
         var memberAccessor = new TenantContextAccessor();
         memberAccessor.SetContext(new TenantContext(tenant.Id, tenant.Slug, tenant.DisplayName, memberUser.Id, memberMembership.Id, TenantMembershipRole.Member, TenantMembershipStatus.Active, now));
@@ -332,19 +333,15 @@ public sealed class FacilitiesServiceIntegrationTests : IAsyncLifetime
         var createUnit2 = await memberSvc.CreateUnitAsync(new CreateFacilityUnitRequest(flr2.Id, "U2X", "Denied", "Room"));
         Assert.Equal(403, createUnit2.StatusCode);
 
-        var updateSite2 = await memberSvc.UpdateSiteAsync(site2.Id, new UpdateSiteRequest("Hack", null, null, null, null, null, null, null, null, null, null, site2.Version));
+        var updateSite2 = await memberSvc.UpdateSiteAsync(site2.Id, new UpdateSiteRequest("Hack", site2.Version));
         Assert.Equal(403, updateSite2.StatusCode);
 
         var archiveUnit2 = await memberSvc.ArchiveUnitAsync(unit2.Id, unit2.Version);
         Assert.Equal(403, archiveUnit2.StatusCode);
 
         // Revoke Site 1 assignment -> immediate access loss
-        using (var revokeDb = CreateDbContext(ownerAccessor))
-        {
-            var tracked = await revokeDb.UserSiteAssignments.FirstAsync(a => a.Id == assignment.Id);
-            tracked.Revoke(now.AddMinutes(1));
-            await revokeDb.SaveChangesAsync();
-        }
+        var revoke = await siteAccessOwner.RevokeSiteAssignmentAsync(grant.Data!.Id);
+        Assert.True(revoke.IsSuccess, revoke.ErrorMessage);
 
         var revokedList = await memberSvc.ListSitesAsync(new FacilityQueryParameters());
         Assert.True(revokedList.IsSuccess);
