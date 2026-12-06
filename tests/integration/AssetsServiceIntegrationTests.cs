@@ -69,14 +69,14 @@ public sealed class AssetsServiceIntegrationTests : IAsyncLifetime
     private sealed class StubEvaluator(Guid tenantId, Guid userId, TenantMembershipRole role) : ITenantPermissionEvaluator
     {
         public Task<PermissionEvaluationResult> EvaluateAsync(
-            PermissionKey requiredPermission,
+            PermissionKey? requiredPermission,
             Guid? targetTenantId = null,
             CancellationToken cancellationToken = default)
         {
-            var allowed = TenantRolePermissionMap.HasPermission(role, requiredPermission);
+            var allowed = requiredPermission is not null && TenantRolePermissionMap.HasPermission(role, requiredPermission);
             return Task.FromResult(allowed
-                ? PermissionEvaluationResult.Allow(AuthorizationScope.ForTenant(tenantId), userId, tenantId, role, requiredPermission)
-                : PermissionEvaluationResult.Deny(AuthorizationScope.ForTenant(tenantId), requiredPermission, "Denied"));
+                ? PermissionEvaluationResult.AllowTenant(userId, tenantId, Guid.NewGuid(), role, requiredPermission!)
+                : PermissionEvaluationResult.DenyTenant("Denied", requiredPermission, tenantId));
         }
     }
 
@@ -111,7 +111,7 @@ public sealed class AssetsServiceIntegrationTests : IAsyncLifetime
 
         // Cannot archive site or category while active asset exists
         var siteArchiveBlocked = await facSvc.ArchiveSiteAsync(site.Id, site.Version);
-        Assert.Equal(FacilityOperationErrorKind.Conflict, siteArchiveBlocked.ErrorKind);
+        Assert.Equal(409, siteArchiveBlocked.StatusCode);
         Assert.Equal("ACTIVE_ASSETS_EXIST", siteArchiveBlocked.ErrorCode);
 
         var catArchiveBlocked = await astSvc.ArchiveCategoryAsync(cat.Id, cat.Version);
