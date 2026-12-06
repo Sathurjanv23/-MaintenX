@@ -131,6 +131,132 @@ public sealed class TenantMembershipAdminService : ITenantMembershipAdminService
             (target, utcNow) => target.Revoke(utcNow),
             cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<TenantMembershipResult> AssignRoleAsync(
+        Guid targetMembershipId,
+        TenantMembershipRole newRole,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (targetMembershipId == Guid.Empty)
+        {
+            return TenantMembershipResult.ValidationFailed("Target membership ID cannot be empty.");
+        }
+
+        if (!Enum.IsDefined(newRole))
+        {
+            return TenantMembershipResult.ValidationFailed("Target role is invalid.");
+        }
+
+        string normalizedReason;
+        try
+        {
+            normalizedReason = TenantValidation.ValidateReason(reason);
+        }
+        catch (ArgumentException ex)
+        {
+            return TenantMembershipResult.ValidationFailed(ex.Message);
+        }
+
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MembersRolesAssign, cancellationToken: cancellationToken);
+        if (!eval.IsAllowed || !eval.UserId.HasValue || !eval.TenantId.HasValue || !eval.MembershipId.HasValue)
+        {
+            return TenantMembershipResult.Forbidden(eval.DenialReason ?? "Caller is not authorized to assign roles in this tenant.");
+        }
+
+        var tenantId = eval.TenantId.Value;
+        var actorUserId = eval.UserId.Value;
+        var actorMembershipId = eval.MembershipId.Value;
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+            var lockKey = BitConverter.ToInt64(tenantId.ToByteArray(), 0);
+            await _dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey});", cancellationToken);
+
+            var tenant = await _dbContext.Tenants
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+
+            if (tenant is null || tenant.Status != TenantStatus.Active)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden("Tenant must be active to assign roles.");
+            }
+
+            var allMemberships = await _dbContext.TenantMemberships
+                .IgnoreQueryFilters()
+                .Where(m => m.TenantId == tenantId)
+                .ToListAsync(cancellationToken);
+
+            var actorMembership = allMemberships.FirstOrDefault(m => m.Id == actorMembershipId);
+            var targetMembership = allMemberships.FirstOrDefault(m => m.Id == targetMembershipId);
+
+            if (targetMembership is null)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.NotFound("Target membership was not found in this tenant.");
+            }
+
+            if (actorMembership is null)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden("Actor membership is no longer valid.");
+            }
+
+            var check = TenantPrivilegeRules.CanAssignRole(actorMembership, targetMembership, newRole, tenant.Status, allMemberships);
+            if (!check.IsAllowed)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Forbidden(check.DenialReason ?? "Role assignment denied.");
+            }
+
+            if (targetMembership.Role == newRole)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                return TenantMembershipResult.Success(new TenantMembershipResponse(
+                    targetMembership.Id,
+                    targetMembership.TenantId,
+                    targetMembership.UserId,
+                    targetMembership.Role.ToString(),
+                    targetMembership.Status.ToString(),
+                    targetMembership.CreatedAtUtc,
+                    targetMembership.UpdatedAtUtc));
+            }
+
+            var previousRole = targetMembership.Role;
+            var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+
+            targetMembership.ChangeRole(newRole, utcNow);
+
+            var auditEvent = TenantAuditEvent.Create(
+                tenantId,
+                actorUserId,
+                "TenantMembershipRoleAssigned",
+                previousRole.ToString(),
+                newRole.ToString(),
+                $"{normalizedReason} (Membership={targetMembership.Id})",
+                utcNow);
+
+            _dbContext.TenantAuditEvents.Add(auditEvent);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+
+            return TenantMembershipResult.Success(new TenantMembershipResponse(
+                targetMembership.Id,
+                targetMembership.TenantId,
+                targetMembership.UserId,
+                targetMembership.Role.ToString(),
+                targetMembership.Status.ToString(),
+                targetMembership.CreatedAtUtc,
+                targetMembership.UpdatedAtUtc));
+        });
+    }
+
     private async Task<TenantMembershipResult> MutateMembershipAsync(
         Guid targetMembershipId,
         string? reason,
