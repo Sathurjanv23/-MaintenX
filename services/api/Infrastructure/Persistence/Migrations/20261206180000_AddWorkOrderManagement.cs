@@ -11,12 +11,6 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddUniqueConstraint(
-                name: "ak_tenant_memberships_tenant_id_id",
-                schema: "platform",
-                table: "tenant_memberships",
-                columns: new[] { "tenant_id", "id" });
-
             migrationBuilder.CreateTable(
                 name: "tenant_site_assignments",
                 schema: "platform",
@@ -45,11 +39,11 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_tenant_site_assignments_tenant_memberships_tenant_id_membership_id",
-                        columns: x => new { x.tenant_id, x.membership_id },
+                        name: "fk_tenant_site_assignments_tenant_memberships_membership_id",
+                        column: x => x.membership_id,
                         principalSchema: "platform",
                         principalTable: "tenant_memberships",
-                        principalColumns: new[] { "tenant_id", "id" },
+                        principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -183,6 +177,12 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "ix_tenant_site_assignments_membership_id",
+                schema: "platform",
+                table: "tenant_site_assignments",
+                column: "membership_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_tenant_site_assignments_tenant_id_membership_id",
                 schema: "platform",
                 table: "tenant_site_assignments",
@@ -298,11 +298,6 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "work_orders",
                 schema: "platform");
-
-            migrationBuilder.DropUniqueConstraint(
-                name: "ak_tenant_memberships_tenant_id_id",
-                schema: "platform",
-                table: "tenant_memberships");
         }
     }
 }

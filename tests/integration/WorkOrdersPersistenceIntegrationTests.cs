@@ -2,6 +2,7 @@ namespace MaintenX.IntegrationTests;
 
 using MaintenX.Api.Application.Tenancy.Context;
 using MaintenX.Api.Domain.Assets;
+using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Domain.WorkOrders;
@@ -65,11 +66,13 @@ public sealed class WorkOrdersPersistenceIntegrationTests : IAsyncLifetime
         var now = DateTime.UtcNow;
         var tenantA = Tenant.Create("wo-a", "WO Org A", TenantStatus.Active);
         var tenantB = Tenant.Create("wo-b", "WO Org B", TenantStatus.Active);
-        var userId = Guid.NewGuid();
+        var user = User.Create("wo-user@maintenx.test", "hashed-password", UserStatus.Active, now);
+        var userId = user.Id;
         var membership = TenantMembership.Create(tenantA.Id, userId, TenantMembershipRole.Member, TenantMembershipStatus.Active);
 
         using (var seed = CreateDbContext())
         {
+            seed.Users.Add(user);
             seed.Tenants.AddRange(tenantA, tenantB);
             using (var bypass = seed.CreatePrivilegedTenantBypassScope("Seed membership"))
             {

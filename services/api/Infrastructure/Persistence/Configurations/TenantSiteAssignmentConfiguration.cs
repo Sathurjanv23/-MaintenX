@@ -28,6 +28,9 @@ public sealed class TenantSiteAssignmentConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.RevokedAtUtc).HasColumnName("revoked_at_utc").HasColumnType("timestamp with time zone").IsRequired(false);
         builder.Property(a => a.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
 
+        builder.HasIndex(a => a.MembershipId)
+            .HasDatabaseName("ix_tenant_site_assignments_membership_id");
+
         builder.HasIndex(a => new { a.TenantId, a.MembershipId })
             .HasDatabaseName("ix_tenant_site_assignments_tenant_id_membership_id");
 
@@ -41,9 +44,9 @@ public sealed class TenantSiteAssignmentConfiguration : IEntityTypeConfiguration
 
         builder.HasOne<TenantMembership>()
             .WithMany()
-            .HasForeignKey(a => new { a.TenantId, a.MembershipId })
-            .HasPrincipalKey(m => new { m.TenantId, m.Id })
-            .HasConstraintName("fk_tenant_site_assignments_tenant_memberships_tenant_id_membership_id")
+            .HasForeignKey(a => a.MembershipId)
+            .HasPrincipalKey(m => m.Id)
+            .HasConstraintName("fk_tenant_site_assignments_tenant_memberships_membership_id")
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Site>()

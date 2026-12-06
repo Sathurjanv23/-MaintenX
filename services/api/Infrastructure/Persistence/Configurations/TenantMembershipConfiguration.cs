@@ -18,12 +18,9 @@ public sealed class TenantMembershipConfiguration : IEntityTypeConfiguration<Ten
         // 1. Table and Schema Mapping
         builder.ToTable("tenant_memberships", "platform");
 
-        // 2. Primary Key & Tenant-Scoped Alternate Key
+        // 2. Primary Key
         builder.HasKey(m => m.Id)
             .HasName("pk_tenant_memberships");
-
-        builder.HasAlternateKey(m => new { m.TenantId, m.Id })
-            .HasName("ak_tenant_memberships_tenant_id_id");
 
         builder.Property(m => m.Id)
             .HasColumnName("id")

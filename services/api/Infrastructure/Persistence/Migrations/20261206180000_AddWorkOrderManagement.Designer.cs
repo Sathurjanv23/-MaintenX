@@ -667,9 +667,6 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tenant_memberships");
 
-                    b.HasAlternateKey("TenantId", "Id")
-                        .HasName("ak_tenant_memberships_tenant_id_id");
-
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_tenant_memberships_status");
 
@@ -1006,6 +1003,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
                     b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
                     b.HasKey("Id").HasName("pk_tenant_site_assignments");
+                    b.HasIndex("MembershipId").HasDatabaseName("ix_tenant_site_assignments_membership_id");
                     b.HasIndex("TenantId", "MembershipId").HasDatabaseName("ix_tenant_site_assignments_tenant_id_membership_id");
                     b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_tenant_site_assignments_tenant_id_site_id");
                     b.HasIndex("TenantId", "MembershipId", "SiteId").IsUnique().HasDatabaseName("ix_tenant_site_assignments_tenant_id_membership_id_site_id_active").HasFilter("revoked_at_utc IS NULL");
@@ -1015,7 +1013,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_tenant_site_assignments_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
                             t.HasCheckConstraint("ck_tenant_site_assignments_version_positive", "version >= 1");
                         });
-                    b.HasOne("MaintenX.Api.Domain.Tenants.TenantMembership", null).WithMany().HasForeignKey("TenantId", "MembershipId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_site_assignments_tenant_memberships_tenant_id_membership_id");
+                    b.HasOne("MaintenX.Api.Domain.Tenants.TenantMembership", null).WithMany().HasForeignKey("MembershipId").HasPrincipalKey("Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_site_assignments_tenant_memberships_membership_id");
                     b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_site_assignments_sites_tenant_id_site_id");
                 });
 
