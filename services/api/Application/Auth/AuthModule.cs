@@ -272,6 +272,65 @@ public sealed class AuthModule : IModule
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        // 6. Request Email Ownership Verification
+        group.MapPost("/verify-email/request", async (
+            IEmailVerificationService verificationService,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetAuthenticatedUserId(httpContext.User, out var userId))
+            {
+                return CreateProblem(httpContext, StatusCodes.Status401Unauthorized, "Unauthorized", "Invalid or missing user identity claim.");
+            }
+
+            var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString();
+            var result = await verificationService.RequestVerificationAsync(userId, ipAddress, cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                return result.StatusCode == StatusCodes.Status200OK
+                    ? Results.Ok(new { status = "AlreadyVerified" })
+                    : Results.Accepted(value: new { status = "VerificationRequested", result.ExpiresAtUtc });
+            }
+
+            return CreateProblem(httpContext, result.StatusCode, "Unauthorized", result.ErrorMessage ?? "Verification request failed.");
+        })
+        .WithName("RequestEmailVerification")
+        .WithSummary("Request email ownership verification token")
+        .RequireAuthorization()
+        .RequireRateLimiting(AuthRateLimitPolicies.Registration);
+
+        // 7. Confirm Email Ownership Verification
+        group.MapPost("/verify-email/confirm", async (
+            [FromBody] ConfirmEmailVerificationRequest? request,
+            IEmailVerificationService verificationService,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            if (request is null || string.IsNullOrWhiteSpace(request.Token))
+            {
+                return CreateProblem(httpContext, StatusCodes.Status400BadRequest, "Bad Request", "Verification token is required.");
+            }
+
+            var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString();
+            var result = await verificationService.ConfirmVerificationAsync(request, ipAddress, cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                return Results.Ok(new { status = "EmailVerified", result.VerifiedAtUtc });
+            }
+
+            return CreateProblem(
+                httpContext,
+                result.StatusCode,
+                result.ErrorCode ?? "Error",
+                result.ErrorMessage ?? "Email verification failed.");
+        })
+        .WithName("ConfirmEmailVerification")
+        .WithSummary("Confirm email ownership with a verification token")
+        .AllowAnonymous()
+        .RequireRateLimiting(AuthRateLimitPolicies.Login);
+
         return endpoints;
     }
 

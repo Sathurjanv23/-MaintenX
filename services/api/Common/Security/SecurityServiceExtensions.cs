@@ -40,6 +40,8 @@ public static class SecurityServiceExtensions
 
         // 1. Core TimeProvider (Injectable for deterministic testing)
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<MaintenX.Api.Application.Auth.Services.IEmailDeliveryService, MaintenX.Api.Application.Auth.Services.LoggingEmailDeliveryService>();
+        services.AddScoped<MaintenX.Api.Application.Auth.Services.IEmailVerificationService, MaintenX.Api.Application.Auth.Services.EmailVerificationService>();
 
         // 2. JWT Configuration & Key Ring
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();

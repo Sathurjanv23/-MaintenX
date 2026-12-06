@@ -38,16 +38,6 @@ public sealed class User
     public string SecurityStamp { get; private set; } = string.Empty;
 
     /// <summary>
-    /// UTC timestamp when ownership of <see cref="Email"/> was verified, or null if unverified.
-    /// </summary>
-    public DateTime? EmailVerifiedAtUtc { get; private set; }
-
-    /// <summary>
-    /// Indicates whether ownership of the registered email address has been verified.
-    /// </summary>
-    public bool IsEmailVerified => EmailVerifiedAtUtc.HasValue;
-
-    /// <summary>
     /// Operational status of the user account.
     /// </summary>
     public UserStatus Status { get; private set; } = UserStatus.Active;
@@ -433,28 +423,6 @@ public sealed class User
     {
         Status = UserStatus.Deactivated;
         SecurityStamp = GenerateSecurityStamp();
-        UpdatedAtUtc = utcNow;
-        Version++;
-    }
-
-    /// <summary>
-    /// Marks the user's email address as verified. Idempotent once verified.
-    /// </summary>
-    /// <param name="utcNow">Current UTC timestamp.</param>
-    /// <exception cref="InvalidOperationException">Thrown if the account is not Active.</exception>
-    public void MarkEmailVerified(DateTime utcNow)
-    {
-        if (Status != UserStatus.Active)
-        {
-            throw new InvalidOperationException($"User '{Id}' cannot verify email while in status '{Status}'.");
-        }
-
-        if (EmailVerifiedAtUtc.HasValue)
-        {
-            return;
-        }
-
-        EmailVerifiedAtUtc = utcNow;
         UpdatedAtUtc = utcNow;
         Version++;
     }

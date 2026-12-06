@@ -206,10 +206,6 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
-                    b.Property<DateTime?>("EmailVerifiedAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("email_verified_at_utc");
-
                     b.Property<int>("FailedLoginAttempts")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")

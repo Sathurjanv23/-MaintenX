@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using MaintenX.Api.Application.Auth.Contracts;
 using MaintenX.Api.Application.Tenancy.Contracts;
+using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -117,11 +118,15 @@ public class MembershipManagementHttpApiIntegrationTests : IAsyncLifetime
     {
         var (ownerToken, ownerId) = await RegisterAndLoginAsync($"http.own.{Guid.NewGuid():N}@maintenx.internal");
         var inviteeEmail = $"http.inv.{Guid.NewGuid():N}@maintenx.internal";
-        var (inviteeToken, _) = await RegisterAndLoginAsync(inviteeEmail);
+        var (inviteeToken, inviteeId) = await RegisterAndLoginAsync(inviteeEmail);
 
         Guid tenantId;
         using (var db = CreateDbContext())
         {
+            var now = DateTime.UtcNow;
+            var verification = EmailVerificationToken.Create(inviteeId, inviteeEmail, System.Security.Cryptography.SHA256.HashData(Guid.NewGuid().ToByteArray()), now);
+            verification.MarkVerified(now);
+            db.EmailVerificationTokens.Add(verification);
             var tenant = Tenant.Create("http-mem-org", "HTTP Mem Org", TenantStatus.Active);
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync();

@@ -252,6 +252,24 @@ public sealed class TenantInvitationService : ITenantInvitationService
             return AcceptTenantInvitationResult.Forbidden("User account is not eligible.");
         }
 
+        var isEmailVerified = await _dbContext.EmailVerificationTokens
+            .AsNoTracking()
+            .AnyAsync(t => t.UserId == userId
+                           && t.Email == user.Email
+                           && t.VerifiedAtUtc != null
+                           && t.RevokedAtUtc == null,
+                cancellationToken);
+
+        if (!isEmailVerified)
+        {
+            _logger.LogWarning(
+                "Security Audit: User {UserId} attempted to accept an invitation without verified email ownership.",
+                userId);
+            return AcceptTenantInvitationResult.Forbidden(
+                "Verified email ownership is required before accepting a tenant invitation.",
+                "EMAIL_NOT_VERIFIED");
+        }
+
         var sessionValid = await _dbContext.UserSessions
             .AsNoTracking()
             .AnyAsync(s => s.Id == sessionId

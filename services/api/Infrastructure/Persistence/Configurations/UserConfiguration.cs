@@ -33,13 +33,6 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsUnique()
             .HasDatabaseName("ix_users_email");
 
-        builder.Property(u => u.EmailVerifiedAtUtc)
-            .HasColumnName("email_verified_at_utc")
-            .HasColumnType("timestamp with time zone")
-            .IsRequired(false);
-
-        builder.Ignore(u => u.IsEmailVerified);
-
         // 4. Password Hash (Required, Max Length 500)
         builder.Property(u => u.PasswordHash)
             .HasColumnName("password_hash")
