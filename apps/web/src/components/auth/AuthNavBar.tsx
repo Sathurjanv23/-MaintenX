@@ -24,6 +24,9 @@ export function AuthNavBar() {
           {isAuthenticated && session ? (
             <>
               <span className="hidden text-slate-300 sm:inline">{session.email}</span>
+              <Link href="/workspaces" className="text-slate-300 transition hover:text-white">
+                Workspaces
+              </Link>
               <Link href="/verify-email" className="text-slate-300 transition hover:text-white">
                 Verify Email
               </Link>

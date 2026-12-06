@@ -1,6 +1,7 @@
 import type {
   ChangePasswordRequest,
   ConfirmEmailVerificationRequest,
+  EffectiveTenantPermissionsResponse,
   EmailVerificationConfirmResponse,
   EmailVerificationRequestResponse,
   LoginRequest,
@@ -9,6 +10,7 @@ import type {
   RefreshTokenResponse,
   RegisterRequest,
   RegisterResponse,
+  UserTenantMembership,
 } from "./auth-types";
 
 export interface HealthCheckResponse {
@@ -233,6 +235,25 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  }
+
+  async getMyMemberships(): Promise<UserTenantMembership[]> {
+    return this.request<UserTenantMembership[]>(
+      "/api/v1/tenants/me",
+      { method: "GET" },
+      { authenticated: true }
+    );
+  }
+
+  async getEffectivePermissions(tenantId: string): Promise<EffectiveTenantPermissionsResponse> {
+    return this.request<EffectiveTenantPermissionsResponse>(
+      "/api/v1/tenants/permissions/me",
+      {
+        method: "GET",
+        headers: { "X-Tenant-Id": tenantId },
+      },
+      { authenticated: true }
+    );
   }
 }
 

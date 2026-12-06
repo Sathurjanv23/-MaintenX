@@ -51,3 +51,21 @@ export interface AuthSession {
   sessionId: string;
   expiresAtMs: number;
 }
+
+export interface UserTenantMembership {
+  membershipId: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantDisplayName: string;
+  role: string;
+  status: string;
+  tenantStatus: string;
+  isSelectable: boolean;
+  createdAtUtc: string;
+}
+
+export interface EffectiveTenantPermissionsResponse {
+  tenantId: string;
+  role: string;
+  permissions: string[];
+}
