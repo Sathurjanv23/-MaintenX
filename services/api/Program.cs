@@ -3,6 +3,7 @@ using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities;
 using MaintenX.Api.Application.Tenancy;
+using MaintenX.Api.Application.WorkOrders;
 using MaintenX.Api.Common.Errors;
 using MaintenX.Api.Common.Health;
 using MaintenX.Api.Common.Modules;
@@ -39,6 +40,9 @@ builder.Services.AddMaintenXFacilities();
 
 // 8. Equipment Asset Catalog & Lifecycle Module
 builder.Services.AddAssetsModule();
+
+// 9. Reactive Work Order Management & Site Access Module
+builder.Services.AddWorkOrdersModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
