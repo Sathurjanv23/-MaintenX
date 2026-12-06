@@ -110,9 +110,9 @@ public sealed class WorkOrdersServiceIntegrationTests : IAsyncLifetime
         var ownerEval = new StubEvaluator(tenant.Id, ownerUser.Id, ownerMembership.Id, TenantMembershipRole.Owner);
         var techEval = new StubEvaluator(tenant.Id, techUser.Id, techMembership.Id, TenantMembershipRole.Member);
 
-        var facSvc = new FacilityService(db, ownerEval, TimeProvider.System, NullLogger<FacilityService>.Instance);
-        var astSvc = new AssetService(db, ownerEval, TimeProvider.System, NullLogger<AssetService>.Instance);
         var siteAccess = new SiteAccessEvaluator(db, ownerEval, TimeProvider.System);
+        var facSvc = new FacilityService(db, ownerEval, siteAccess, TimeProvider.System, NullLogger<FacilityService>.Instance);
+        var astSvc = new AssetService(db, ownerEval, TimeProvider.System, NullLogger<AssetService>.Instance);
         var ownerWoSvc = new WorkOrderService(db, ownerEval, siteAccess, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
         var techWoSvc = new WorkOrderService(db, techEval, siteAccess, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
 

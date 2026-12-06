@@ -7,6 +7,7 @@ using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
 using MaintenX.Api.Application.Facilities.Services;
 using MaintenX.Api.Application.Tenancy.Context;
+using MaintenX.Api.Application.WorkOrders.Services;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
@@ -96,8 +97,9 @@ public sealed class AssetsServiceIntegrationTests : IAsyncLifetime
         accessor.SetContext(new TenantContext(tenant.Id, tenant.Slug, tenant.DisplayName, ownerId, Guid.NewGuid(), TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
 
         using var db = CreateDbContext(accessor);
-        var facSvc = new FacilityService(db, new StubEvaluator(tenant.Id, ownerId, TenantMembershipRole.Owner), TimeProvider.System, NullLogger<FacilityService>.Instance);
-        var astSvc = new AssetService(db, new StubEvaluator(tenant.Id, ownerId, TenantMembershipRole.Owner), TimeProvider.System, NullLogger<AssetService>.Instance);
+        var ownerEval = new StubEvaluator(tenant.Id, ownerId, TenantMembershipRole.Owner);
+        var facSvc = new FacilityService(db, ownerEval, new SiteAccessEvaluator(db, ownerEval, TimeProvider.System), TimeProvider.System, NullLogger<FacilityService>.Instance);
+        var astSvc = new AssetService(db, ownerEval, TimeProvider.System, NullLogger<AssetService>.Instance);
 
         var siteRes = await facSvc.CreateSiteAsync(new CreateSiteRequest("HQ", "Headquarters"));
         Assert.True(siteRes.IsSuccess, siteRes.ErrorMessage);

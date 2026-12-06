@@ -4,6 +4,7 @@ using System.Data;
 using MaintenX.Api.Application.Authorization.Contracts;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Application.WorkOrders.Services;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
@@ -19,34 +20,50 @@ public sealed class FacilityService : IFacilityService
 
     private readonly MaintenXDbContext _dbContext;
     private readonly ITenantPermissionEvaluator _permissionEvaluator;
+    private readonly ISiteAccessEvaluator _siteAccessEvaluator;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FacilityService> _logger;
 
     public FacilityService(
         MaintenXDbContext dbContext,
         ITenantPermissionEvaluator permissionEvaluator,
+        ISiteAccessEvaluator siteAccessEvaluator,
         TimeProvider timeProvider,
         ILogger<FacilityService> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
+        _siteAccessEvaluator = siteAccessEvaluator ?? throw new ArgumentNullException(nameof(siteAccessEvaluator));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    private async Task<(bool Allowed, Guid TenantId, Guid ActorUserId, FacilityOperationResult<T>? Error)> AuthorizeAsync<T>(
+    private sealed record FacilityAuthContext(
+        Guid TenantId,
+        Guid ActorUserId,
+        Guid MembershipId,
+        TenantMembershipRole TenantRole);
+
+    private async Task<(bool Allowed, Guid TenantId, Guid ActorUserId, FacilityAuthContext Context, FacilityOperationResult<T>? Error)> AuthorizeAsync<T>(
         PermissionKey requiredPermission,
         CancellationToken ct)
     {
         var eval = await _permissionEvaluator.EvaluateAsync(requiredPermission, cancellationToken: ct);
-        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
+        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
         {
-            return (false, Guid.Empty, Guid.Empty, FacilityOperationResult<T>.Forbidden(
+            return (false, Guid.Empty, Guid.Empty, default!, FacilityOperationResult<T>.Forbidden(
                 eval.DenialReason ?? "You do not have permission to perform this facility operation."));
         }
 
-        return (true, eval.TenantId.Value, eval.UserId.Value, null);
+        var ctx = new FacilityAuthContext(eval.TenantId.Value, eval.UserId.Value, eval.MembershipId.Value, eval.TenantRole.Value);
+        return (true, eval.TenantId.Value, eval.UserId.Value, ctx, null);
     }
+
+    private Task<bool> HasSiteAccessAsync(FacilityAuthContext ctx, Guid siteId, CancellationToken ct) =>
+        _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.TenantRole, siteId, ct);
+
+    private Task<IReadOnlySet<Guid>?> GetAuthorizedSiteIdsAsync(FacilityAuthContext ctx, CancellationToken ct) =>
+        _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(ctx.TenantId, ctx.MembershipId, ctx.TenantRole, ct);
 
     private async Task AcquireTenantFacilityLockAsync(Guid tenantId, CancellationToken ct)
     {
@@ -73,7 +90,18 @@ public sealed class FacilityService : IFacilityService
         if (!auth.Allowed) return auth.Error!;
 
         var (page, pageSize) = NormalizePaging(query);
+        var authorizedSites = await GetAuthorizedSiteIdsAsync(auth.Context, ct);
+        if (authorizedSites is not null && authorizedSites.Count == 0)
+        {
+            return FacilityOperationResult<PagedResult<SiteResponse>>.Ok(
+                new PagedResult<SiteResponse>(Array.Empty<SiteResponse>(), page, pageSize, 0));
+        }
+
         var q = _dbContext.Sites.AsNoTracking().Where(s => s.TenantId == auth.TenantId);
+        if (authorizedSites is not null)
+        {
+            q = q.Where(s => authorizedSites.Contains(s.Id));
+        }
 
         if (query.Status.HasValue)
         {
@@ -109,9 +137,13 @@ public sealed class FacilityService : IFacilityService
         var site = await _dbContext.Sites.AsNoTracking()
             .FirstOrDefaultAsync(s => s.TenantId == auth.TenantId && s.Id == siteId, ct);
 
-        return site is null
-            ? FacilityOperationResult<SiteResponse>.NotFound("Site was not found.")
-            : FacilityOperationResult<SiteResponse>.Ok(MapSite(site));
+        if (site is null)
+            return FacilityOperationResult<SiteResponse>.NotFound("Site was not found.");
+
+        if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+            return FacilityOperationResult<SiteResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
+
+        return FacilityOperationResult<SiteResponse>.Ok(MapSite(site));
     }
 
     public async Task<FacilityOperationResult<SiteHierarchyResponse>> GetSiteHierarchyAsync(
@@ -128,6 +160,11 @@ public sealed class FacilityService : IFacilityService
         if (site is null)
         {
             return FacilityOperationResult<SiteHierarchyResponse>.NotFound("Site was not found.");
+        }
+
+        if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+        {
+            return FacilityOperationResult<SiteHierarchyResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
         }
 
         var buildingsQuery = _dbContext.Buildings.AsNoTracking()
@@ -167,6 +204,10 @@ public sealed class FacilityService : IFacilityService
         ArgumentNullException.ThrowIfNull(request);
         var auth = await AuthorizeAsync<SiteResponse>(PermissionCatalog.Tenant.FacilitiesManage, ct);
         if (!auth.Allowed) return auth.Error!;
+        if (auth.Context.TenantRole == TenantMembershipRole.Member)
+        {
+            return FacilityOperationResult<SiteResponse>.Forbidden("Site-scoped members cannot create top-level sites.", "SITE_ACCESS_DENIED");
+        }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         Site site;
@@ -217,11 +258,17 @@ public sealed class FacilityService : IFacilityService
         ArgumentNullException.ThrowIfNull(request);
         var auth = await AuthorizeAsync<SiteResponse>(PermissionCatalog.Tenant.FacilitiesManage, ct);
         if (!auth.Allowed) return auth.Error!;
+        if (auth.Context.TenantRole == TenantMembershipRole.Member)
+        {
+            return FacilityOperationResult<SiteResponse>.Forbidden("Site-scoped members cannot create top-level sites.", "SITE_ACCESS_DENIED");
+        }
 
         return await ExecuteMutationAsync(auth.TenantId, async () =>
         {
             var site = await _dbContext.Sites.FirstOrDefaultAsync(s => s.TenantId == auth.TenantId && s.Id == siteId, ct);
             if (site is null) return FacilityOperationResult<SiteResponse>.NotFound("Site was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+                return FacilityOperationResult<SiteResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
             if (site.Version != request.ExpectedVersion)
                 return FacilityOperationResult<SiteResponse>.Conflict("Site was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -256,11 +303,17 @@ public sealed class FacilityService : IFacilityService
     {
         var auth = await AuthorizeAsync<SiteResponse>(PermissionCatalog.Tenant.FacilitiesManage, ct);
         if (!auth.Allowed) return auth.Error!;
+        if (auth.Context.TenantRole == TenantMembershipRole.Member)
+        {
+            return FacilityOperationResult<SiteResponse>.Forbidden("Site-scoped members cannot create top-level sites.", "SITE_ACCESS_DENIED");
+        }
 
         return await ExecuteMutationAsync(auth.TenantId, async () =>
         {
             var site = await _dbContext.Sites.FirstOrDefaultAsync(s => s.TenantId == auth.TenantId && s.Id == siteId, ct);
             if (site is null) return FacilityOperationResult<SiteResponse>.NotFound("Site was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+                return FacilityOperationResult<SiteResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
             if (site.Version != expectedVersion)
                 return FacilityOperationResult<SiteResponse>.Conflict("Site was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -295,11 +348,17 @@ public sealed class FacilityService : IFacilityService
     {
         var auth = await AuthorizeAsync<SiteResponse>(PermissionCatalog.Tenant.FacilitiesManage, ct);
         if (!auth.Allowed) return auth.Error!;
+        if (auth.Context.TenantRole == TenantMembershipRole.Member)
+        {
+            return FacilityOperationResult<SiteResponse>.Forbidden("Site-scoped members cannot create top-level sites.", "SITE_ACCESS_DENIED");
+        }
 
         return await ExecuteMutationAsync(auth.TenantId, async () =>
         {
             var site = await _dbContext.Sites.FirstOrDefaultAsync(s => s.TenantId == auth.TenantId && s.Id == siteId, ct);
             if (site is null) return FacilityOperationResult<SiteResponse>.NotFound("Site was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+                return FacilityOperationResult<SiteResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
             if (site.Version != expectedVersion)
                 return FacilityOperationResult<SiteResponse>.Conflict("Site was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -325,7 +384,15 @@ public sealed class FacilityService : IFacilityService
         if (!auth.Allowed) return auth.Error!;
 
         var (page, pageSize) = NormalizePaging(query);
+        var authorizedSites = await GetAuthorizedSiteIdsAsync(auth.Context, ct);
+        if (authorizedSites is not null && authorizedSites.Count == 0)
+        {
+            return FacilityOperationResult<PagedResult<BuildingResponse>>.Ok(
+                new PagedResult<BuildingResponse>(Array.Empty<BuildingResponse>(), page, pageSize, 0));
+        }
+
         var q = _dbContext.Buildings.AsNoTracking().Where(b => b.TenantId == auth.TenantId);
+        if (authorizedSites is not null) q = q.Where(b => authorizedSites.Contains(b.SiteId));
         if (query.ParentId.HasValue) q = q.Where(b => b.SiteId == query.ParentId.Value);
         if (query.Status.HasValue) q = q.Where(b => b.Status == query.Status.Value);
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -349,9 +416,13 @@ public sealed class FacilityService : IFacilityService
         var building = await _dbContext.Buildings.AsNoTracking()
             .FirstOrDefaultAsync(b => b.TenantId == auth.TenantId && b.Id == buildingId, ct);
 
-        return building is null
-            ? FacilityOperationResult<BuildingResponse>.NotFound("Building was not found.")
-            : FacilityOperationResult<BuildingResponse>.Ok(MapBuilding(building));
+        if (building is null)
+            return FacilityOperationResult<BuildingResponse>.NotFound("Building was not found.");
+
+        if (!await HasSiteAccessAsync(auth.Context, building.SiteId, ct))
+            return FacilityOperationResult<BuildingResponse>.Forbidden("You do not have site access for this building.", "SITE_ACCESS_DENIED");
+
+        return FacilityOperationResult<BuildingResponse>.Ok(MapBuilding(building));
     }
 
     public async Task<FacilityOperationResult<BuildingResponse>> CreateBuildingAsync(CreateBuildingRequest request, CancellationToken ct = default)
@@ -364,6 +435,8 @@ public sealed class FacilityService : IFacilityService
         {
             var site = await _dbContext.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == auth.TenantId && s.Id == request.SiteId, ct);
             if (site is null) return FacilityOperationResult<BuildingResponse>.NotFound("Parent site was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, site.Id, ct))
+                return FacilityOperationResult<BuildingResponse>.Forbidden("You do not have site access for this site.", "SITE_ACCESS_DENIED");
             if (site.Status != FacilityLifecycleStatus.Active)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Cannot create a building under an archived site.", "PARENT_ARCHIVED");
 
@@ -403,6 +476,8 @@ public sealed class FacilityService : IFacilityService
         {
             var building = await _dbContext.Buildings.FirstOrDefaultAsync(b => b.TenantId == auth.TenantId && b.Id == buildingId, ct);
             if (building is null) return FacilityOperationResult<BuildingResponse>.NotFound("Building was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, building.SiteId, ct))
+                return FacilityOperationResult<BuildingResponse>.Forbidden("You do not have site access for this building.", "SITE_ACCESS_DENIED");
             if (building.Version != request.ExpectedVersion)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Building was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -439,6 +514,8 @@ public sealed class FacilityService : IFacilityService
         {
             var building = await _dbContext.Buildings.FirstOrDefaultAsync(b => b.TenantId == auth.TenantId && b.Id == buildingId, ct);
             if (building is null) return FacilityOperationResult<BuildingResponse>.NotFound("Building was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, building.SiteId, ct))
+                return FacilityOperationResult<BuildingResponse>.Forbidden("You do not have site access for this building.", "SITE_ACCESS_DENIED");
             if (building.Version != expectedVersion)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Building was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -478,6 +555,8 @@ public sealed class FacilityService : IFacilityService
         {
             var building = await _dbContext.Buildings.FirstOrDefaultAsync(b => b.TenantId == auth.TenantId && b.Id == buildingId, ct);
             if (building is null) return FacilityOperationResult<BuildingResponse>.NotFound("Building was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, building.SiteId, ct))
+                return FacilityOperationResult<BuildingResponse>.Forbidden("You do not have site access for this building.", "SITE_ACCESS_DENIED");
             if (building.Version != expectedVersion)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Building was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -507,7 +586,15 @@ public sealed class FacilityService : IFacilityService
         if (!auth.Allowed) return auth.Error!;
 
         var (page, pageSize) = NormalizePaging(query);
+        var authorizedSites = await GetAuthorizedSiteIdsAsync(auth.Context, ct);
+        if (authorizedSites is not null && authorizedSites.Count == 0)
+        {
+            return FacilityOperationResult<PagedResult<FloorResponse>>.Ok(
+                new PagedResult<FloorResponse>(Array.Empty<FloorResponse>(), page, pageSize, 0));
+        }
+
         var q = _dbContext.Floors.AsNoTracking().Where(f => f.TenantId == auth.TenantId);
+        if (authorizedSites is not null) q = q.Where(f => authorizedSites.Contains(f.SiteId));
         if (query.ParentId.HasValue) q = q.Where(f => f.BuildingId == query.ParentId.Value);
         if (query.Status.HasValue) q = q.Where(f => f.Status == query.Status.Value);
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -534,9 +621,13 @@ public sealed class FacilityService : IFacilityService
         var floor = await _dbContext.Floors.AsNoTracking()
             .FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == floorId, ct);
 
-        return floor is null
-            ? FacilityOperationResult<FloorResponse>.NotFound("Floor was not found.")
-            : FacilityOperationResult<FloorResponse>.Ok(MapFloor(floor));
+        if (floor is null)
+            return FacilityOperationResult<FloorResponse>.NotFound("Floor was not found.");
+
+        if (!await HasSiteAccessAsync(auth.Context, floor.SiteId, ct))
+            return FacilityOperationResult<FloorResponse>.Forbidden("You do not have site access for this floor.", "SITE_ACCESS_DENIED");
+
+        return FacilityOperationResult<FloorResponse>.Ok(MapFloor(floor));
     }
 
     public async Task<FacilityOperationResult<FloorResponse>> CreateFloorAsync(CreateFloorRequest request, CancellationToken ct = default)
@@ -550,6 +641,8 @@ public sealed class FacilityService : IFacilityService
             var building = await _dbContext.Buildings.AsNoTracking()
                 .FirstOrDefaultAsync(b => b.TenantId == auth.TenantId && b.Id == request.BuildingId, ct);
             if (building is null) return FacilityOperationResult<FloorResponse>.NotFound("Parent building was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, building.SiteId, ct))
+                return FacilityOperationResult<FloorResponse>.Forbidden("You do not have site access for this building.", "SITE_ACCESS_DENIED");
             if (building.Status != FacilityLifecycleStatus.Active)
                 return FacilityOperationResult<FloorResponse>.Conflict("Cannot create a floor under an archived building.", "PARENT_ARCHIVED");
 
@@ -591,6 +684,8 @@ public sealed class FacilityService : IFacilityService
         {
             var floor = await _dbContext.Floors.FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == floorId, ct);
             if (floor is null) return FacilityOperationResult<FloorResponse>.NotFound("Floor was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, floor.SiteId, ct))
+                return FacilityOperationResult<FloorResponse>.Forbidden("You do not have site access for this floor.", "SITE_ACCESS_DENIED");
             if (floor.Version != request.ExpectedVersion)
                 return FacilityOperationResult<FloorResponse>.Conflict("Floor was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -637,6 +732,8 @@ public sealed class FacilityService : IFacilityService
         {
             var floor = await _dbContext.Floors.FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == floorId, ct);
             if (floor is null) return FacilityOperationResult<FloorResponse>.NotFound("Floor was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, floor.SiteId, ct))
+                return FacilityOperationResult<FloorResponse>.Forbidden("You do not have site access for this floor.", "SITE_ACCESS_DENIED");
             if (floor.Version != expectedVersion)
                 return FacilityOperationResult<FloorResponse>.Conflict("Floor was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -676,6 +773,8 @@ public sealed class FacilityService : IFacilityService
         {
             var floor = await _dbContext.Floors.FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == floorId, ct);
             if (floor is null) return FacilityOperationResult<FloorResponse>.NotFound("Floor was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, floor.SiteId, ct))
+                return FacilityOperationResult<FloorResponse>.Forbidden("You do not have site access for this floor.", "SITE_ACCESS_DENIED");
             if (floor.Version != expectedVersion)
                 return FacilityOperationResult<FloorResponse>.Conflict("Floor was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -706,7 +805,15 @@ public sealed class FacilityService : IFacilityService
         if (!auth.Allowed) return auth.Error!;
 
         var (page, pageSize) = NormalizePaging(query);
+        var authorizedSites = await GetAuthorizedSiteIdsAsync(auth.Context, ct);
+        if (authorizedSites is not null && authorizedSites.Count == 0)
+        {
+            return FacilityOperationResult<PagedResult<FacilityUnitResponse>>.Ok(
+                new PagedResult<FacilityUnitResponse>(Array.Empty<FacilityUnitResponse>(), page, pageSize, 0));
+        }
+
         var q = _dbContext.FacilityUnits.AsNoTracking().Where(u => u.TenantId == auth.TenantId);
+        if (authorizedSites is not null) q = q.Where(u => authorizedSites.Contains(u.SiteId));
         if (query.ParentId.HasValue) q = q.Where(u => u.FloorId == query.ParentId.Value);
         if (query.Status.HasValue) q = q.Where(u => u.Status == query.Status.Value);
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -730,9 +837,13 @@ public sealed class FacilityService : IFacilityService
         var unit = await _dbContext.FacilityUnits.AsNoTracking()
             .FirstOrDefaultAsync(u => u.TenantId == auth.TenantId && u.Id == unitId, ct);
 
-        return unit is null
-            ? FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.")
-            : FacilityOperationResult<FacilityUnitResponse>.Ok(MapUnit(unit));
+        if (unit is null)
+            return FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.");
+
+        if (!await HasSiteAccessAsync(auth.Context, unit.SiteId, ct))
+            return FacilityOperationResult<FacilityUnitResponse>.Forbidden("You do not have site access for this unit.", "SITE_ACCESS_DENIED");
+
+        return FacilityOperationResult<FacilityUnitResponse>.Ok(MapUnit(unit));
     }
 
     public async Task<FacilityOperationResult<FacilityUnitResponse>> CreateUnitAsync(CreateFacilityUnitRequest request, CancellationToken ct = default)
@@ -746,6 +857,8 @@ public sealed class FacilityService : IFacilityService
             var floor = await _dbContext.Floors.AsNoTracking()
                 .FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == request.FloorId, ct);
             if (floor is null) return FacilityOperationResult<FacilityUnitResponse>.NotFound("Parent floor was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, floor.SiteId, ct))
+                return FacilityOperationResult<FacilityUnitResponse>.Forbidden("You do not have site access for this floor.", "SITE_ACCESS_DENIED");
             if (floor.Status != FacilityLifecycleStatus.Active)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot create a unit under an archived floor.", "PARENT_ARCHIVED");
 
@@ -785,6 +898,8 @@ public sealed class FacilityService : IFacilityService
         {
             var unit = await _dbContext.FacilityUnits.FirstOrDefaultAsync(u => u.TenantId == auth.TenantId && u.Id == unitId, ct);
             if (unit is null) return FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, unit.SiteId, ct))
+                return FacilityOperationResult<FacilityUnitResponse>.Forbidden("You do not have site access for this unit.", "SITE_ACCESS_DENIED");
             if (unit.Version != request.ExpectedVersion)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Unit was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -821,6 +936,8 @@ public sealed class FacilityService : IFacilityService
         {
             var unit = await _dbContext.FacilityUnits.FirstOrDefaultAsync(u => u.TenantId == auth.TenantId && u.Id == unitId, ct);
             if (unit is null) return FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, unit.SiteId, ct))
+                return FacilityOperationResult<FacilityUnitResponse>.Forbidden("You do not have site access for this unit.", "SITE_ACCESS_DENIED");
             if (unit.Version != expectedVersion)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Unit was modified concurrently.", "CONCURRENCY_CONFLICT");
 
@@ -855,6 +972,8 @@ public sealed class FacilityService : IFacilityService
         {
             var unit = await _dbContext.FacilityUnits.FirstOrDefaultAsync(u => u.TenantId == auth.TenantId && u.Id == unitId, ct);
             if (unit is null) return FacilityOperationResult<FacilityUnitResponse>.NotFound("Unit was not found.");
+            if (!await HasSiteAccessAsync(auth.Context, unit.SiteId, ct))
+                return FacilityOperationResult<FacilityUnitResponse>.Forbidden("You do not have site access for this unit.", "SITE_ACCESS_DENIED");
             if (unit.Version != expectedVersion)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Unit was modified concurrently.", "CONCURRENCY_CONFLICT");
 
