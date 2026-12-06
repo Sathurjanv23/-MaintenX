@@ -8,6 +8,7 @@ using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.WorkOrders;
 using MaintenX.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -273,6 +274,11 @@ public sealed class FacilityService : IFacilityService
             if (hasActiveAssets)
                 return FacilityOperationResult<SiteResponse>.Conflict("Cannot archive a site that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.SiteId == siteId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return FacilityOperationResult<SiteResponse>.Conflict("Cannot archive a site that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!site.Archive(now)) return FacilityOperationResult<SiteResponse>.Ok(MapSite(site));
 
@@ -445,6 +451,11 @@ public sealed class FacilityService : IFacilityService
                 .AnyAsync(a => a.TenantId == auth.TenantId && a.BuildingId == buildingId && a.Status != AssetStatus.Archived, ct);
             if (hasActiveAssets)
                 return FacilityOperationResult<BuildingResponse>.Conflict("Cannot archive a building that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
+
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.BuildingId == buildingId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return FacilityOperationResult<BuildingResponse>.Conflict("Cannot archive a building that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!building.Archive(now)) return FacilityOperationResult<BuildingResponse>.Ok(MapBuilding(building));
@@ -639,6 +650,11 @@ public sealed class FacilityService : IFacilityService
             if (hasActiveAssets)
                 return FacilityOperationResult<FloorResponse>.Conflict("Cannot archive a floor that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.FloorId == floorId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return FacilityOperationResult<FloorResponse>.Conflict("Cannot archive a floor that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!floor.Archive(now)) return FacilityOperationResult<FloorResponse>.Ok(MapFloor(floor));
 
@@ -813,6 +829,11 @@ public sealed class FacilityService : IFacilityService
             if (hasActiveAssets)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.FacilityUnitId == unitId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!unit.Archive(now)) return FacilityOperationResult<FacilityUnitResponse>.Ok(MapUnit(unit));
 
@@ -841,6 +862,11 @@ public sealed class FacilityService : IFacilityService
                 .AnyAsync(a => a.TenantId == auth.TenantId && a.FacilityUnitId == unitId && a.Status != AssetStatus.Archived, ct);
             if (hasActiveAssets)
                 return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has non-archived assets.", "ACTIVE_ASSETS_EXIST");
+
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.FacilityUnitId == unitId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return FacilityOperationResult<FacilityUnitResponse>.Conflict("Cannot archive a unit that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
 
             var floor = await _dbContext.Floors.AsNoTracking()
                 .FirstOrDefaultAsync(f => f.TenantId == auth.TenantId && f.Id == unit.FloorId, ct);
