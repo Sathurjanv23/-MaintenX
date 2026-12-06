@@ -7,6 +7,7 @@ using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
+using MaintenX.Api.Domain.MaintenanceSchedules;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
@@ -128,6 +129,41 @@ public class MaintenXDbContext : DbContext
     /// Append-only tenant-owned work order lifecycle and assignment history database set.
     /// </summary>
     public DbSet<WorkOrderHistory> WorkOrderHistories => Set<WorkOrderHistory>();
+
+    /// <summary>
+    /// Tenant-scoped preventive maintenance schedules database set.
+    /// </summary>
+    public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
+
+    /// <summary>
+    /// Durable preventive maintenance occurrence idempotency records database set.
+    /// </summary>
+    public DbSet<MaintenanceScheduleOccurrence> MaintenanceScheduleOccurrences => Set<MaintenanceScheduleOccurrence>();
+
+    /// <summary>
+    /// Tenant-scoped preventive maintenance checklist templates database set.
+    /// </summary>
+    public DbSet<MaintenanceChecklist> MaintenanceChecklists => Set<MaintenanceChecklist>();
+
+    /// <summary>
+    /// Individual items belonging to preventive maintenance checklists database set.
+    /// </summary>
+    public DbSet<MaintenanceChecklistItem> MaintenanceChecklistItems => Set<MaintenanceChecklistItem>();
+
+    /// <summary>
+    /// Immutable equipment meter readings for runtime-based preventive maintenance.
+    /// </summary>
+    public DbSet<EquipmentMeterReading> EquipmentMeterReadings => Set<EquipmentMeterReading>();
+
+    /// <summary>
+    /// Tenant-scoped technician teams database set.
+    /// </summary>
+    public DbSet<TechnicianTeam> TechnicianTeams => Set<TechnicianTeam>();
+
+    /// <summary>
+    /// Technician team membership records database set.
+    /// </summary>
+    public DbSet<TechnicianTeamMember> TechnicianTeamMembers => Set<TechnicianTeamMember>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
