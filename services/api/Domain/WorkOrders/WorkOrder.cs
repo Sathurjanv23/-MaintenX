@@ -63,12 +63,35 @@ public sealed class WorkOrder : ITenantEntity
     public decimal LaborCost { get; private set; }
     public decimal PartsCost { get; private set; }
 
+    public Guid? MaintenanceScheduleId { get; private set; }
+    public Guid? MaintenanceScheduleOccurrenceId { get; private set; }
+    public Guid? AssignedTeamId { get; private set; }
+    public string? SafetyGuidelines { get; private set; }
+    public string? ChecklistSnapshotJson { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
     public long Version { get; private set; }
 
     public WorkOrder()
     {
+    }
+
+    public void AttachPreventiveMaintenanceContext(
+        Guid scheduleId,
+        Guid occurrenceId,
+        Guid? assignedTeamId,
+        string? safetyGuidelines,
+        string? checklistSnapshotJson)
+    {
+        if (scheduleId == Guid.Empty) throw new ArgumentException("ScheduleId is required.", nameof(scheduleId));
+        if (occurrenceId == Guid.Empty) throw new ArgumentException("OccurrenceId is required.", nameof(occurrenceId));
+
+        MaintenanceScheduleId = scheduleId;
+        MaintenanceScheduleOccurrenceId = occurrenceId;
+        AssignedTeamId = assignedTeamId;
+        SafetyGuidelines = string.IsNullOrWhiteSpace(safetyGuidelines) ? null : safetyGuidelines.Trim();
+        ChecklistSnapshotJson = string.IsNullOrWhiteSpace(checklistSnapshotJson) ? null : checklistSnapshotJson;
     }
 
     public static string NormalizeAndValidateReference(string referenceNumber, string paramName = "referenceNumber")

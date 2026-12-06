@@ -2,6 +2,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Configurations;
 
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Facilities;
+using MaintenX.Api.Domain.MaintenanceSchedules;
 using MaintenX.Api.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -69,6 +70,12 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(w => w.LaborCost).HasColumnName("labor_cost").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(w => w.PartsCost).HasColumnName("parts_cost").HasColumnType("numeric(18,2)").IsRequired();
 
+        builder.Property(w => w.MaintenanceScheduleId).HasColumnName("maintenance_schedule_id").IsRequired(false);
+        builder.Property(w => w.MaintenanceScheduleOccurrenceId).HasColumnName("maintenance_schedule_occurrence_id").IsRequired(false);
+        builder.Property(w => w.AssignedTeamId).HasColumnName("assigned_team_id").IsRequired(false);
+        builder.Property(w => w.SafetyGuidelines).HasColumnName("safety_guidelines").HasMaxLength(MaintenanceSchedule.MaxSafetyGuidelinesLength).IsRequired(false);
+        builder.Property(w => w.ChecklistSnapshotJson).HasColumnName("checklist_snapshot_json").HasColumnType("text").IsRequired(false);
+
         builder.Property(w => w.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(w => w.UpdatedAtUtc).HasColumnName("updated_at_utc").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(w => w.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
@@ -109,6 +116,17 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.HasIndex(w => new { w.TenantId, w.AssetId })
             .HasDatabaseName("ix_work_orders_tenant_id_asset_id");
 
+        builder.HasIndex(w => new { w.TenantId, w.MaintenanceScheduleId })
+            .HasDatabaseName("ix_work_orders_tenant_id_maintenance_schedule_id");
+
+        builder.HasIndex(w => new { w.TenantId, w.MaintenanceScheduleOccurrenceId })
+            .IsUnique()
+            .HasFilter("maintenance_schedule_occurrence_id IS NOT NULL")
+            .HasDatabaseName("ix_work_orders_tenant_id_maintenance_schedule_occurrence_id");
+
+        builder.HasIndex(w => new { w.TenantId, w.AssignedTeamId })
+            .HasDatabaseName("ix_work_orders_tenant_id_assigned_team_id");
+
         builder.HasOne<Site>()
             .WithMany()
             .HasForeignKey(w => new { w.TenantId, w.SiteId })
@@ -145,6 +163,30 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .HasForeignKey(w => new { w.TenantId, w.AssetId })
             .HasPrincipalKey(a => new { a.TenantId, a.Id })
             .HasConstraintName("fk_work_orders_assets_tenant_id_asset_id")
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<MaintenanceSchedule>()
+            .WithMany()
+            .HasForeignKey(w => new { w.TenantId, w.MaintenanceScheduleId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .HasConstraintName("fk_wo_maint_schedule")
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<MaintenanceScheduleOccurrence>()
+            .WithMany()
+            .HasForeignKey(w => new { w.TenantId, w.MaintenanceScheduleOccurrenceId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id })
+            .HasConstraintName("fk_work_orders_occurrences_tenant_id_occurrence_id")
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<TechnicianTeam>()
+            .WithMany()
+            .HasForeignKey(w => new { w.TenantId, w.AssignedTeamId })
+            .HasPrincipalKey(t => new { t.TenantId, t.Id })
+            .HasConstraintName("fk_work_orders_technician_teams_tenant_id_assigned_team_id")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
     }

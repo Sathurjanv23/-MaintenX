@@ -1015,17 +1015,254 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_site_assignments_sites_tenant_id_site_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceChecklist", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(2000).HasColumnType("character varying(2000)").HasColumnName("description");
+                    b.Property<bool>("IsArchived").HasColumnType("boolean").HasColumnName("is_archived");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<string>("SafetyGuidelines").HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("safety_guidelines");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_maintenance_checklists");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_maintenance_checklists_tenant_id_id");
+                    b.HasIndex("TenantId", "IsArchived", "Name").HasDatabaseName("ix_maintenance_checklists_tenant_id_is_archived_name");
+                    b.ToTable("maintenance_checklists", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_checklists_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_checklists_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_checklists_version_positive", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceChecklistItem", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ChecklistId").HasColumnType("uuid").HasColumnName("checklist_id");
+                    b.Property<string>("Instructions").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("instructions");
+                    b.Property<bool>("IsRequired").HasColumnType("boolean").HasColumnName("is_required");
+                    b.Property<int>("SortOrder").HasColumnType("integer").HasColumnName("sort_order");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("Title").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("title");
+                    b.HasKey("Id").HasName("pk_maintenance_checklist_items");
+                    b.HasIndex("TenantId", "ChecklistId").HasDatabaseName("ix_maintenance_checklist_items_tenant_id_checklist_id");
+                    b.ToTable("maintenance_checklist_items", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_checklist_items_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_checklist_items_sort_order_positive", "sort_order >= 1");
+                            t.HasCheckConstraint("ck_maintenance_checklist_items_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceChecklist", null).WithMany("Items").HasForeignKey("TenantId", "ChecklistId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_maintenance_checklist_items_checklists_tenant_id_checklist_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<Guid?>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_technician_teams");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_technician_teams_tenant_id_id");
+                    b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_technician_teams_tenant_id_site_id");
+                    b.HasIndex("TenantId", "Status", "Name").HasDatabaseName("ix_technician_teams_tenant_id_status_name");
+                    b.ToTable("technician_teams", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_technician_teams_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_technician_teams_status", "status IN ('Active', 'Archived')");
+                            t.HasCheckConstraint("ck_technician_teams_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_technician_teams_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_technician_teams_sites_tenant_id_site_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeamMember", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("AddedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("added_at_utc");
+                    b.Property<bool>("IsActive").HasColumnType("boolean").HasColumnName("is_active");
+                    b.Property<bool>("IsLead").HasColumnType("boolean").HasColumnName("is_lead");
+                    b.Property<Guid>("MembershipId").HasColumnType("uuid").HasColumnName("membership_id");
+                    b.Property<DateTime?>("RemovedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("removed_at_utc");
+                    b.Property<Guid>("TeamId").HasColumnType("uuid").HasColumnName("team_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<Guid>("UserId").HasColumnType("uuid").HasColumnName("user_id");
+                    b.HasKey("Id").HasName("pk_technician_team_members");
+                    b.HasIndex("TenantId", "TeamId").HasDatabaseName("ix_technician_team_members_tenant_id_team_id");
+                    b.HasIndex("TenantId", "TeamId", "MembershipId").IsUnique().HasDatabaseName("ix_technician_team_members_active_unique").HasFilter("is_active = true");
+                    b.ToTable("technician_team_members", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_technician_team_members_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_technician_team_members_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany("Members").HasForeignKey("TenantId", "TeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_technician_team_members_teams_tenant_id_team_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.EquipmentMeterReading", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("AssetId").HasColumnType("uuid").HasColumnName("asset_id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<decimal>("CumulativeTotal").HasColumnType("numeric(18,4)").HasColumnName("cumulative_total");
+                    b.Property<int>("Epoch").HasColumnType("integer").HasColumnName("epoch");
+                    b.Property<string>("IdempotencyKey").HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("idempotency_key");
+                    b.Property<string>("Notes").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("notes");
+                    b.Property<decimal>("RawValue").HasColumnType("numeric(18,4)").HasColumnName("raw_value");
+                    b.Property<string>("ReadingKind").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("reading_kind");
+                    b.Property<DateTime>("RecordedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("recorded_at_utc");
+                    b.Property<Guid>("RecordedByUserId").HasColumnType("uuid").HasColumnName("recorded_by_user_id");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("Unit").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("unit");
+                    b.HasKey("Id").HasName("pk_equipment_meter_readings");
+                    b.HasIndex("TenantId", "AssetId").HasDatabaseName("ix_equipment_meter_readings_tenant_id_asset_id");
+                    b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_equipment_meter_readings_tenant_id_site_id");
+                    b.HasIndex("TenantId", "AssetId", "IdempotencyKey").IsUnique().HasDatabaseName("ix_equipment_meter_readings_tenant_asset_idempotency").HasFilter("idempotency_key IS NOT NULL");
+                    b.HasIndex("TenantId", "AssetId", "Unit", "Epoch", "RecordedAtUtc").HasDatabaseName("ix_equipment_meter_readings_tenant_asset_unit_epoch_recorded");
+                    b.ToTable("equipment_meter_readings", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_equipment_meter_readings_cumulative_non_negative", "cumulative_total >= 0");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_epoch_positive", "epoch >= 1");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_kind", "reading_kind IN ('Cumulative', 'Incremental', 'Reset')");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_raw_non_negative", "raw_value >= 0");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_equipment_meter_readings_unit", "unit IN ('OperatingHours', 'Cycles', 'Miles', 'Kilometers', 'UnitsProduced')");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Assets.Asset", null).WithMany().HasForeignKey("TenantId", "AssetId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_equipment_meter_readings_assets_tenant_id_asset_id");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_equipment_meter_readings_sites_tenant_id_site_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ArchivedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("archived_at_utc");
+                    b.Property<Guid?>("AssetId").HasColumnType("uuid").HasColumnName("asset_id");
+                    b.Property<Guid?>("BuildingId").HasColumnType("uuid").HasColumnName("building_id");
+                    b.Property<int?>("CalendarDayOfMonth").HasColumnType("integer").HasColumnName("calendar_day_of_month");
+                    b.Property<int?>("CalendarDaysOfWeekMask").HasColumnType("integer").HasColumnName("calendar_days_of_week_mask");
+                    b.Property<string>("CalendarFrequency").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("calendar_frequency");
+                    b.Property<int?>("CalendarInterval").HasColumnType("integer").HasColumnName("calendar_interval");
+                    b.Property<int?>("CalendarMaxCatchUpOccurrences").HasColumnType("integer").HasColumnName("calendar_max_catch_up_occurrences");
+                    b.Property<int?>("CalendarMonthOfYear").HasColumnType("integer").HasColumnName("calendar_month_of_year");
+                    b.Property<int?>("CalendarTimeOfDayMinutes").HasColumnType("integer").HasColumnName("calendar_time_of_day_minutes");
+                    b.Property<string>("CalendarTimeZoneId").HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("calendar_time_zone_id");
+                    b.Property<Guid?>("ChecklistId").HasColumnType("uuid").HasColumnName("checklist_id");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<int>("ConsecutiveFailureCount").HasColumnType("integer").HasColumnName("consecutive_failure_count");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<Guid>("CreatedByUserId").HasColumnType("uuid").HasColumnName("created_by_user_id");
+                    b.Property<Guid?>("DefaultAssignedToUserId").HasColumnType("uuid").HasColumnName("default_assigned_to_user_id");
+                    b.Property<Guid?>("DefaultTechnicianTeamId").HasColumnType("uuid").HasColumnName("default_technician_team_id");
+                    b.Property<string>("Description").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("description");
+                    b.Property<DateTime?>("EndAtUtc").HasColumnType("timestamp with time zone").HasColumnName("end_at_utc");
+                    b.Property<int?>("EstimatedDurationMinutes").HasColumnType("integer").HasColumnName("estimated_duration_minutes");
+                    b.Property<Guid?>("FacilityUnitId").HasColumnType("uuid").HasColumnName("facility_unit_id");
+                    b.Property<Guid?>("FloorId").HasColumnType("uuid").HasColumnName("floor_id");
+                    b.Property<DateTime?>("LastFailureAtUtc").HasColumnType("timestamp with time zone").HasColumnName("last_failure_at_utc");
+                    b.Property<string>("LastFailureReason").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("last_failure_reason");
+                    b.Property<DateTime?>("LastGeneratedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("last_generated_at_utc");
+                    b.Property<long>("LastOccurrenceSequence").HasColumnType("bigint").HasColumnName("last_occurrence_sequence");
+                    b.Property<int>("LeadTimeDays").HasColumnType("integer").HasColumnName("lead_time_days");
+                    b.Property<DateTime?>("NextDueAtUtc").HasColumnType("timestamp with time zone").HasColumnName("next_due_at_utc");
+                    b.Property<decimal?>("NextRuntimeThreshold").HasColumnType("numeric(18,4)").HasColumnName("next_runtime_threshold");
+                    b.Property<DateTime?>("PausedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("paused_at_utc");
+                    b.Property<string>("RecurrenceType").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("recurrence_type");
+                    b.Property<int>("RuntimeEpoch").HasColumnType("integer").HasColumnName("runtime_epoch");
+                    b.Property<int?>("RuntimeMaxOccurrencesPerBatch").HasColumnType("integer").HasColumnName("runtime_max_occurrences_per_batch");
+                    b.Property<string>("RuntimeMeterUnit").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("runtime_meter_unit");
+                    b.Property<decimal?>("RuntimeStartingBaselineReading").HasColumnType("numeric(18,4)").HasColumnName("runtime_starting_baseline_reading");
+                    b.Property<decimal?>("RuntimeThresholdInterval").HasColumnType("numeric(18,4)").HasColumnName("runtime_threshold_interval");
+                    b.Property<string>("SafetyGuidelines").HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("safety_guidelines");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<DateTime>("StartAtUtc").HasColumnType("timestamp with time zone").HasColumnName("start_at_utc");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("Title").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("title");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.Property<string>("WorkOrderCategory").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("work_order_category");
+                    b.Property<string>("WorkOrderPriority").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("work_order_priority");
+                    b.HasKey("Id").HasName("pk_maintenance_schedules");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_maintenance_schedules_tenant_id_id");
+                    b.HasIndex("Status", "RecurrenceType", "NextDueAtUtc").HasDatabaseName("ix_maintenance_schedules_due_polling");
+                    b.HasIndex("TenantId", "AssetId").HasDatabaseName("ix_maintenance_schedules_tenant_id_asset_id");
+                    b.HasIndex("TenantId", "ChecklistId").HasDatabaseName("ix_maintenance_schedules_tenant_id_checklist_id");
+                    b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_maintenance_schedules_tenant_id_code");
+                    b.HasIndex("TenantId", "DefaultTechnicianTeamId").HasDatabaseName("ix_maint_sched_tenant_team");
+                    b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id");
+                    b.HasIndex("TenantId", "AssetId", "Status", "RecurrenceType").HasDatabaseName("ix_maint_sched_tenant_asset_status_type");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId").HasDatabaseName("ix_maint_sched_tenant_site_bld");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId").HasDatabaseName("ix_maint_sched_tenant_site_bld_flr");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasDatabaseName("ix_maint_sched_tenant_site_bld_flr_unit");
+                    b.ToTable("maintenance_schedules", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_schedules_category", "work_order_category IN ('Electrical', 'Plumbing', 'Hvac', 'Mechanical', 'Structural', 'Safety', 'Cleaning', 'General')");
+                            t.HasCheckConstraint("ck_maintenance_schedules_hierarchy_consistency", "(floor_id IS NULL OR building_id IS NOT NULL) AND (facility_unit_id IS NULL OR (floor_id IS NOT NULL AND building_id IS NOT NULL))");
+                            t.HasCheckConstraint("ck_maintenance_schedules_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_schedules_lead_time_range", "lead_time_days >= 0 AND lead_time_days <= 90");
+                            t.HasCheckConstraint("ck_maintenance_schedules_priority", "work_order_priority IN ('Low', 'Medium', 'High', 'Emergency')");
+                            t.HasCheckConstraint("ck_maintenance_schedules_recurrence_type", "recurrence_type IN ('Calendar', 'Runtime')");
+                            t.HasCheckConstraint("ck_maintenance_schedules_status", "status IN ('Draft', 'Active', 'Paused', 'Archived')");
+                            t.HasCheckConstraint("ck_maintenance_schedules_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_schedules_version_positive", "version >= 1");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.Assets.Asset", null).WithMany().HasForeignKey("TenantId", "AssetId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_assets_tenant_id_asset_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceChecklist", null).WithMany().HasForeignKey("TenantId", "ChecklistId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_checklists_tenant_id_checklist_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany().HasForeignKey("TenantId", "DefaultTechnicianTeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_teams");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_maintenance_schedules_sites_tenant_id_site_id");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Building", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId").HasPrincipalKey("TenantId", "SiteId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_buildings");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_floors");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.FacilityUnit", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "FloorId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_units");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceScheduleOccurrence", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("FailureReason").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("failure_reason");
+                    b.Property<Guid?>("GeneratedWorkOrderId").HasColumnType("uuid").HasColumnName("generated_work_order_id");
+                    b.Property<string>("OccurrenceKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("occurrence_key");
+                    b.Property<DateTime?>("ProcessedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("processed_at_utc");
+                    b.Property<Guid>("ScheduleId").HasColumnType("uuid").HasColumnName("schedule_id");
+                    b.Property<DateTime>("ScheduledDueAtUtc").HasColumnType("timestamp with time zone").HasColumnName("scheduled_due_at_utc");
+                    b.Property<long>("SequenceNumber").HasColumnType("bigint").HasColumnName("sequence_number");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<decimal?>("TriggerMeterValue").HasColumnType("numeric(18,4)").HasColumnName("trigger_meter_value");
+                    b.HasKey("Id").HasName("pk_maintenance_schedule_occurrences");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_maintenance_schedule_occurrences_tenant_id_id");
+                    b.HasIndex("TenantId", "ScheduleId").HasDatabaseName("ix_maintenance_schedule_occurrences_tenant_id_schedule_id");
+                    b.HasIndex("TenantId", "ScheduleId", "OccurrenceKey").IsUnique().HasDatabaseName("ix_maintenance_schedule_occurrences_unique_key");
+                    b.ToTable("maintenance_schedule_occurrences", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_schedule_occurrences_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+                            t.HasCheckConstraint("ck_maintenance_schedule_occurrences_seq_positive", "sequence_number >= 1");
+                            t.HasCheckConstraint("ck_maintenance_schedule_occurrences_status", "status IN ('Pending', 'Generated', 'Skipped', 'Failed')");
+                            t.HasCheckConstraint("ck_maintenance_schedule_occurrences_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "ScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_maint_sched_occ_schedule");
+                });
             modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrder", b =>
                 {
                     b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
                     b.Property<DateTime?>("ActualStartedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("actual_started_at_utc");
                     b.Property<Guid?>("AssetId").HasColumnType("uuid").HasColumnName("asset_id");
                     b.Property<DateTime?>("AssignedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("assigned_at_utc");
+                    b.Property<Guid?>("AssignedTeamId").HasColumnType("uuid").HasColumnName("assigned_team_id");
                     b.Property<Guid?>("AssignedToUserId").HasColumnType("uuid").HasColumnName("assigned_to_user_id");
                     b.Property<Guid?>("BuildingId").HasColumnType("uuid").HasColumnName("building_id");
                     b.Property<string>("CancellationReason").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("cancellation_reason");
                     b.Property<DateTime?>("CancelledAtUtc").HasColumnType("timestamp with time zone").HasColumnName("cancelled_at_utc");
                     b.Property<string>("Category").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("category");
+                    b.Property<string>("ChecklistSnapshotJson").HasColumnType("text").HasColumnName("checklist_snapshot_json");
                     b.Property<DateTime?>("ClosedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("closed_at_utc");
                     b.Property<DateTime?>("CompletedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("completed_at_utc");
                     b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
@@ -1036,6 +1273,8 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.Property<string>("IdempotencyKey").HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("idempotency_key");
                     b.Property<decimal>("LaborCost").HasColumnType("numeric(18,2)").HasColumnName("labor_cost");
                     b.Property<int>("LaborMinutes").HasColumnType("integer").HasColumnName("labor_minutes");
+                    b.Property<Guid?>("MaintenanceScheduleId").HasColumnType("uuid").HasColumnName("maintenance_schedule_id");
+                    b.Property<Guid?>("MaintenanceScheduleOccurrenceId").HasColumnType("uuid").HasColumnName("maintenance_schedule_occurrence_id");
                     b.Property<decimal>("PartsCost").HasColumnType("numeric(18,2)").HasColumnName("parts_cost");
                     b.Property<string>("Priority").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("priority");
                     b.Property<string>("ReferenceNumber").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("reference_number");
@@ -1043,6 +1282,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ReportedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("reported_at_utc");
                     b.Property<Guid>("RequesterUserId").HasColumnType("uuid").HasColumnName("requester_user_id");
                     b.Property<string>("ResolutionSummary").HasMaxLength(2000).HasColumnType("character varying(2000)").HasColumnName("resolution_summary");
+                    b.Property<string>("SafetyGuidelines").HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("safety_guidelines");
                     b.Property<DateTime?>("ScheduledDueAtUtc").HasColumnType("timestamp with time zone").HasColumnName("scheduled_due_at_utc");
                     b.Property<DateTime?>("ScheduledStartAtUtc").HasColumnType("timestamp with time zone").HasColumnName("scheduled_start_at_utc");
                     b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
@@ -1058,7 +1298,10 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id").HasName("pk_work_orders");
                     b.HasAlternateKey("TenantId", "Id").HasName("ak_work_orders_tenant_id_id");
                     b.HasIndex("TenantId", "AssetId").HasDatabaseName("ix_work_orders_tenant_id_asset_id");
+                    b.HasIndex("TenantId", "AssignedTeamId").HasDatabaseName("ix_work_orders_tenant_id_assigned_team_id");
                     b.HasIndex("TenantId", "IdempotencyKey").IsUnique().HasDatabaseName("ix_work_orders_tenant_id_idempotency_key").HasFilter("idempotency_key IS NOT NULL");
+                    b.HasIndex("TenantId", "MaintenanceScheduleId").HasDatabaseName("ix_work_orders_tenant_id_maintenance_schedule_id");
+                    b.HasIndex("TenantId", "MaintenanceScheduleOccurrenceId").IsUnique().HasDatabaseName("ix_work_orders_tenant_id_maintenance_schedule_occurrence_id").HasFilter("maintenance_schedule_occurrence_id IS NOT NULL");
                     b.HasIndex("TenantId", "Priority").HasDatabaseName("ix_work_orders_tenant_id_priority");
                     b.HasIndex("TenantId", "ReferenceNumber").IsUnique().HasDatabaseName("ix_work_orders_tenant_id_reference_number");
                     b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_work_orders_tenant_id_site_id");
@@ -1086,6 +1329,9 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.Facilities.Building", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId").HasPrincipalKey("TenantId", "SiteId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_buildings_tenant_id_site_id_building_id");
                     b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_floors_tenant_id_site_id_building_id_floor_id");
                     b.HasOne("MaintenX.Api.Domain.Facilities.FacilityUnit", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "FloorId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_facility_units_tenant_id_site_id_building_id_floor_id_facility_unit_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany().HasForeignKey("TenantId", "AssignedTeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_technician_teams_tenant_id_assigned_team_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "MaintenanceScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_wo_maint_schedule");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceScheduleOccurrence", null).WithMany().HasForeignKey("TenantId", "MaintenanceScheduleOccurrenceId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_occurrences_tenant_id_occurrence_id");
                 });
 
             modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrderHistory", b =>
@@ -1114,6 +1360,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         });
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_work_order_histories_work_orders_tenant_id_work_order_id");
                 });
+
 #pragma warning restore 612, 618
         }
     }
