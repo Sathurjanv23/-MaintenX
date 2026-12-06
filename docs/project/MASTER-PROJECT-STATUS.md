@@ -2,11 +2,10 @@
 
 **Document ID:** MASTER-PROJECT-STATUS
 **Audit Reference:** PROJECT-AUDIT-001
-**Audit Date:** 2026-11-25
+**Audit Date:** 2026-12-06
 **Auditor Roles:** Senior .NET Software Architect, Security Engineer, QA Lead, DevOps Engineer, Technical Project Manager
 **Repository:** `Sathurjanv23/-MaintenX`
-**Base Commit:** `b6eac47a5b8f2f7c91e1ee405393cf819cd35ac6` (via merged PR #38 on `main`)
-**Audit Branch:** `docs/003-07-tenancy-architecture` (Task 3.7 pending PR review)
+**Closure Branch:** `docs/004-10-post-merge-closure` (targeting `main` to integrate remaining FEAT-004 PRs `#65`–`#81` + master doc sync)
 
 ---
 
@@ -20,8 +19,8 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 0 (Monorepo Bootstrap & Toolchain)**: **100% COMPLETE** (FEAT-000, TECH-001).
 - **Milestone 1A (Database Foundation)**: **100% COMPLETE** (FEAT-001).
 - **Milestone 1B (Authentication & Session Backend)**: **100% COMPLETE** (FEAT-002 Tasks T1 through T8).
-- **Milestone 1C (Multi-Tenancy Architecture & Management)**: **PLANNED FOUNDATION COMPLETE** (FEAT-003 Tasks 3.1 through 3.6.5 merged via PRs #24–#38; Step 3.7 architecture & `ADR-0004` pending review; platform-admin lifecycle HTTP routes deferred to FEAT-004).
-- **Milestone 1D (RBAC, Platform Admin & Frontend/Mobile Auth UI)**: **IN PROGRESS** (FEAT-004 Step 4.1 RBAC Domain Foundation and Step 4.2 `PlatformRoleGrant` PostgreSQL Persistence & Security Verification complete; Steps 4.3–4.8 runtime authorization, provisioning, and FEAT-005 Web/Mobile UI pending).
+- **Milestone 1C (Multi-Tenancy Architecture & Management)**: **100% COMPLETE** (FEAT-003 merged on `main`).
+- **Milestone 1D (RBAC, Platform Admin & Tenant Membership Management)**: **IMPLEMENTATION COMPLETE (Pending Final Closure PR Merge into `main`)** (FEAT-004 Steps 4.1–4.10, `SEC-001`, `SEC-002`, `SEC-003`, `ADR-0005` complete; PRs `#41`–`#64`, `#82`, `#83` on `main`, PRs `#65`–`#81` + master doc sync queued in closure PR targeting `main`).
 - **Milestones 2–5 (Facilities, Assets, Work Orders, Maintenance Schedules, Notifications)**: **NOT STARTED** (Architecture planned).
 
 ---
@@ -30,7 +29,7 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 
 | Subsystem | Core Technology | Version / Pinned State | Realized Implementation | Local & CI Verification Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **API Backend** | ASP.NET Core (.NET 10 LTS) | `net10.0` (pinned in `global.json` to `10.0.100`) | Minimal APIs via `IModule`, Clean Architecture layers, RFC 7807 problem details, health endpoints | **PASSED in CI** (Build + 349 Unit Tests + 156 Integration Tests) |
+| **API Backend** | ASP.NET Core (.NET 10 LTS) | `net10.0` (pinned in `global.json` to `10.0.100`) | Minimal APIs via `IModule` (`AuthModule`, `TenancyModule`, `PlatformAdminModule`, `TenantMembershipModule`), Clean Architecture layers, RFC 7807 problem details, health endpoints | **PASSED** (Release Build 0 warnings/0 errors + 777 Unit Tests + 434 Integration Tests) |
 | **Database & ORM** | PostgreSQL 16 Alpine / EF Core 10 | PostgreSQL 16 Alpine, EF Core `10.0.0`, Npgsql `10.0.0` | `platform` schema, UUID PKs, snake_case, `SELECT ... FOR UPDATE` locking, EF migrations | **PASSED in CI** (Isolated disposable DBs `maintenx_test_*` validated) |
 | **Background Worker** | .NET 10 Worker Service | `net10.0` | Skeleton hosted background service (`MaintenX.Worker`) with 30s heartbeat pulse | **PASSED in CI** (Compiled Release cleanly with 0 errors) |
 | **Web Frontend** | Next.js (React 18, TypeScript) | Next.js `14.2.35`, TypeScript `5.5.4`, Tailwind `3.4.14` | Client-rendered status dashboard connecting to `/health/live`, `/health/ready`, `/api/v1/info` | **PASSED** (`pnpm lint` and `pnpm build` verified locally & in CI) |
@@ -156,14 +155,17 @@ Every stage of development has been delivered through strictly reviewed, atomic 
 
 ## 6. Testing & CI Pipeline Audit
 
-### Latest Verified Test Execution Counts (FEAT-003-SEC-001 / `fix/003-security-remediation`)
-- **Backend Build (`MaintenX.sln` Release)**: **0 Errors, 0 Warnings** (`ASPDEPR005` resolved via `KnownIPNetworks`).
-- **Backend Unit Tests (`MaintenX.UnitTests.csproj`)**: **567 passed**, 0 failed, 0 skipped.
-- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **306 passed**, 0 failed, 0 skipped (PostgreSQL 16; includes `TD-09`, `TD-10`, `TD-11` remediation tests).
-- **Total Backend Tests**: **873 passed (100%)**.
-- **CI Workflow Status**: All 4 GitHub Actions jobs (`Backend Build & Tests (.NET 10)`, `Frontend Lint & Build (Next.js)`, `Flutter Lint & Tests (Mobile)`, `Validate Docker Compose`) passing on `main`.
+### Latest Verified Test Execution Counts (FEAT-004 Post-Merge Closure / `docs/004-10-post-merge-closure`)
+- **Backend Build (`MaintenX.sln` Release)**: **0 Errors, 0 Warnings**.
+- **EF Core Model Consistency**: `dotnet-ef migrations has-pending-model-changes` reported **0 pending model changes**.
+- **Backend Unit Tests (`MaintenX.UnitTests.csproj`)**: **777 passed**, 0 failed, 0 skipped.
+- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **434 passed**, 0 failed, 0 skipped (PostgreSQL 16).
+- **Total Backend Tests**: **1,211 passed (100%)**.
+- **Web Frontend (`apps/web`)**: `npm run lint` (0 warnings/errors) & `npm run build` (Next.js 14.2.35 production build passed).
+- **Docker Compose**: `docker compose config --quiet` exited `0`.
+- **CI Workflow Status**: All 4 GitHub Actions jobs (`Backend Build & Tests (.NET 10)`, `Frontend Lint & Build (Next.js)`, `Flutter Lint & Tests (Mobile)`, `Validate Docker Compose`) passing on `main` (`6018b8f`).
 
-*Historical Baseline (CI Run `44232784151`, FEAT-002): 349 unit + 156 integration + 1 mobile widget = 506 tests.*
+*Historical Baselines: FEAT-003-SEC-001: 567 unit + 306 integration = 873 backend tests. FEAT-002 (CI Run `44232784151`): 349 unit + 156 integration + 1 mobile widget = 506 tests.*
 
 ### Environment & Tooling Observations
 1. **Local .NET 10 / Docker Availability**:
@@ -192,8 +194,7 @@ Every stage of development has been delivered through strictly reviewed, atomic 
 
 ## 8. Current Project Position & Immediate Next Step
 
-With the formal completion of Monorepo Tooling (FEAT-000, TECH-001), Database Foundation (FEAT-001), and the complete Authentication & Security Subsystem (FEAT-002 Tasks T1–T8), the platform persistence and identity boundaries are solidly established.
+With the completion of Monorepo Tooling (FEAT-000, TECH-001), Database Foundation (FEAT-001), Authentication & Security (FEAT-002), Multi-Tenancy (FEAT-003), and Enterprise RBAC, Platform Administration & Tenant Membership Management (FEAT-004), the backend security and multi-tenant control plane is complete.
 
 **Authoritative Next Feature Recommendation**:
-Proceed to **FEAT-004: Role-Based Access Control (RBAC) & Platform Administration** (see [FEAT-003-FINAL-VERIFICATION.md](FEAT-003-FINAL-VERIFICATION.md) for full handover, technical debt register `TD-01`–`TD-12`, and `ADR-0004`).
-- *Rationale*: `FEAT-003` established `Tenant`, `TenantMembership`, `TenantAuditEvent`, `ITenantActorResolver`, `TenantResolutionMiddleware`, global EF Core tenant isolation, and the core tenant HTTP APIs (`POST /api/v1/tenants`, `GET /api/v1/tenants/me`, `GET/PATCH /api/v1/tenants/{id}`, `GET /api/v1/tenancy/current`). `FEAT-004` is required to introduce verified platform-admin claims, unblock tenant lifecycle HTTP endpoints (`/activate`, `/suspend`, `/deactivate`), and add membership invitation/role-mutation workflows.
+Once the FEAT-004 post-merge closure PR is manually merged into `main`, proceed to **FEAT-005: Next.js Web Authentication UI & Session Client** (see [FEAT-004-COMPLETION-REPORT.md](FEAT-004-COMPLETION-REPORT.md) and [ADR-0005](../adr/ADR-0005-rbac-and-platform-authorization-architecture.md)).
