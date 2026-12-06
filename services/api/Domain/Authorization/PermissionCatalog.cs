@@ -44,6 +44,13 @@ public static class PermissionCatalog
         public static readonly PermissionKey FacilitiesManage = PermissionKey.Parse("tenant.facilities.manage");
         public static readonly PermissionKey AssetsRead = PermissionKey.Parse("tenant.assets.read");
         public static readonly PermissionKey AssetsManage = PermissionKey.Parse("tenant.assets.manage");
+        public static readonly PermissionKey WorkOrdersRead = PermissionKey.Parse("tenant.workorders.read");
+        public static readonly PermissionKey WorkOrdersCreate = PermissionKey.Parse("tenant.workorders.create");
+        public static readonly PermissionKey WorkOrdersAssign = PermissionKey.Parse("tenant.workorders.assign");
+        public static readonly PermissionKey WorkOrdersManage = PermissionKey.Parse("tenant.workorders.manage");
+        public static readonly PermissionKey WorkOrdersComplete = PermissionKey.Parse("tenant.workorders.complete");
+        public static readonly PermissionKey WorkOrdersVerify = PermissionKey.Parse("tenant.workorders.verify");
+        public static readonly PermissionKey SitesAssignmentsManage = PermissionKey.Parse("tenant.sites.assignments.manage");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -76,7 +83,14 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.FacilitiesRead, "View tenant sites, buildings, floors, units, and facility hierarchy."),
             new PermissionDefinition(Tenant.FacilitiesManage, "Create, update, archive, and restore tenant sites, buildings, floors, and units."),
             new PermissionDefinition(Tenant.AssetsRead, "View tenant equipment assets, categories, warranty metadata, and lifecycle history."),
-            new PermissionDefinition(Tenant.AssetsManage, "Create, update, move, transition, archive, and restore tenant assets and asset categories.")
+            new PermissionDefinition(Tenant.AssetsManage, "Create, update, move, transition, archive, and restore tenant assets and asset categories."),
+            new PermissionDefinition(Tenant.WorkOrdersRead, "View authorized work orders and maintenance history."),
+            new PermissionDefinition(Tenant.WorkOrdersCreate, "Submit reactive maintenance work orders at authorized sites."),
+            new PermissionDefinition(Tenant.WorkOrdersAssign, "Assign and reassign work orders to eligible technicians."),
+            new PermissionDefinition(Tenant.WorkOrdersManage, "Triage, update, hold, resume, reopen, and cancel work orders."),
+            new PermissionDefinition(Tenant.WorkOrdersComplete, "Start assigned work orders and submit resolution, labor, and parts records."),
+            new PermissionDefinition(Tenant.WorkOrdersVerify, "Verify and close completed work orders."),
+            new PermissionDefinition(Tenant.SitesAssignmentsManage, "Grant and revoke per-site access assignments for tenant members.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);
