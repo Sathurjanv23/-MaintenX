@@ -66,7 +66,7 @@ public class PermissionCatalogAndRoleMapTests
     [Theory]
     [InlineData("tenant.unknown.permission")]
     [InlineData("platform.unknown.action")]
-    [InlineData("tenant.workorders.create")]
+    [InlineData("tenant.preventivemaintenance.create")]
     public void PermissionCatalog_UnknownValidFormatPermission_IsNotRegistered(string unknownKey)
     {
         var parsed = PermissionKey.Parse(unknownKey);
