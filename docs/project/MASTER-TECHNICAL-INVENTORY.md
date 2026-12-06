@@ -271,8 +271,9 @@ All business routes are exposed via ASP.NET Core Minimal APIs grouped under `/ap
 
 | Test Suite / Project | Target Framework | Runner / Framework | Test Count | Test File Locations | Primary Responsibilities |
 | :--- | :---: | :---: | :---: | :--- | :--- |
-| **MaintenX.UnitTests** | `net10.0` | xUnit 2.9.2 | **777** | `tests/unit/` | Tests domain aggregates (`User`, `UserSession`, `RefreshToken`, `SecurityAuditEvent`, `Tenant`, `TenantMembership`, `TenantInvitation`, `PlatformRoleGrant`), RBAC permission rules, cryptographic services, and application services. |
-| **MaintenX.IntegrationTests** | `net10.0` | xUnit 2.9.2 / PostgreSQL 16 | **434** | `tests/integration/` | Tests real PostgreSQL 16 operations across database foundation, auth lifecycle, multi-tenancy isolation, platform grant resolution/revocation, tenant lifecycle, invitations, membership/role/ownership mutations, audit queries, HTTP RBAC contracts, and concurrency regression suites. Protected by `TestDatabaseGuard` with isolated disposable databases (`maintenx_test_*`). |
+| **MaintenX.UnitTests** | `net10.0` | xUnit 2.9.2 | **779** | `tests/unit/` | Tests domain aggregates (`User`, `UserSession`, `RefreshToken`, `SecurityAuditEvent`, `EmailVerificationToken`, `Tenant`, `TenantMembership`, `TenantInvitation`, `PlatformRoleGrant`), RBAC permission rules, cryptographic services, and application services. |
+| **MaintenX.IntegrationTests** | `net10.0` | xUnit 2.9.2 / PostgreSQL 16 | **438** | `tests/integration/` | Tests real PostgreSQL 16 operations across database foundation, auth lifecycle, email ownership verification, multi-tenancy isolation, platform grant resolution/revocation, tenant lifecycle, invitations, membership/role/ownership mutations, audit queries, HTTP RBAC contracts, and concurrency regression suites. Protected by `TestDatabaseGuard` with isolated disposable databases (`maintenx_test_*`). |
+| **Web Frontend Tests** | Node 22 / Vitest | Vitest + Testing Library | **9** | `apps/web/src/__tests__/` | Tests BFF CSRF origin checks, open-redirect blocking, single-flight 401 refresh, silent reload restore, URL token cleanup, and workspace cache clearing. |
 | **Mobile Widget Tests** | Dart 3.x | `flutter_test` | **1** | `apps/mobile/test/widget_test.dart` | Asserts Material 3 widget rendering, branding, and bootstrap state. |
 | **Frontend Lint & Build** | Node 22 / pnpm | Next.js Compiler / ESLint | **2 checks** | `apps/web/` | Verifies zero ESLint warnings and compiles optimized production build. |
 | **Docker Compose CI** | Shell / Docker | `docker compose config` | **2 checks** | `infra/docker/` | Validates YAML syntax and executes `01-init-roles.sh` test runner. |
@@ -286,7 +287,7 @@ All business routes are exposed via ASP.NET Core Minimal APIs grouped under `/ap
   - Init Scripts: `infra/docker/init-db/01-init-roles.sh` (provisions application role `maintenx_app` and development database `maintenx_dev`).
 - **GitHub Actions Workflow**: `.github/workflows/ci.yml`
   - Job 1: `validate-docker` (validates compose file and executes container initialization script).
-  - Job 2: `backend-ci` (spins up PostgreSQL 16 service container, sets up .NET 10, executes `dotnet list package --vulnerable`, builds Release, runs 777 unit tests, runs 434 integration tests against PostgreSQL).
-  - Job 3: `frontend-ci` (sets up pnpm 11, Node 22, installs frozen dependencies, runs `pnpm lint`, runs `pnpm build`).
+  - Job 2: `backend-ci` (spins up PostgreSQL 16 service container, sets up .NET 10, executes `dotnet list package --vulnerable`, builds Release, runs 779 unit tests, runs 438 integration tests against PostgreSQL).
+  - Job 3: `frontend-ci` (sets up pnpm 11, Node 22, installs frozen dependencies, runs `pnpm lint`, `pnpm test`, `pnpm build`).
   - Job 4: `flutter-ci` (sets up Java 17, Flutter 3.29.0 stable, executes `flutter pub get`, `flutter analyze`, `flutter test`).
 - **Environment Templates**: `.env.example` defining database credentials, connection strings, JWT signing keys, and proxy configurations.

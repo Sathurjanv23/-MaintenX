@@ -156,12 +156,13 @@ Every stage of development has been delivered through strictly reviewed, atomic 
 
 ## 6. Testing & CI Pipeline Audit
 
-### Latest Verified Test Execution Counts (`FEAT-005` + Email Verification Prerequisite)
+### Latest Verified Test Execution Counts (`FEAT-005` Final Acceptance / `docs/005-07-feat-005-final-acceptance`)
 - **Backend Build (`MaintenX.sln` Release)**: **0 Errors, 0 Warnings**.
+- **EF Core Model Consistency**: `0` pending model changes.
 - **Backend Unit Tests (`MaintenX.UnitTests.csproj`)**: **779 passed**, 0 failed, 0 skipped.
-- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **436 passed**, 0 failed, 0 skipped (PostgreSQL 16).
-- **Total Backend Tests**: **1,215 passed (100%)**.
-- **Web Frontend (`apps/web`)**: `npm run lint` (0 warnings/errors) & `npm run build` (Next.js 14.2.35 production build passed across `/`, `/login`, `/register`, `/change-password`, `/forgot-password`, `/verify-email`).
+- **Backend Integration Tests (`MaintenX.IntegrationTests.csproj`)**: **438 passed**, 0 failed, 0 skipped (PostgreSQL 16).
+- **Total Backend Tests**: **1,217 passed (100%)**.
+- **Web Frontend (`apps/web`)**: `pnpm run lint` (0 warnings/errors), `pnpm test` (**9 passed**, 0 failed), & `pnpm run build` (Next.js 14.2.35 production build passed across 12 routes including BFF `/api/auth/*` and `/workspaces`).
 - **Docker Compose**: `docker compose config --quiet` exited `0`.
 - **CI Workflow Status**: All 4 GitHub Actions jobs (`Backend Build & Tests (.NET 10)`, `Frontend Lint & Build (Next.js)`, `Flutter Lint & Tests (Mobile)`, `Validate Docker Compose`) passing on `main` (`6018b8f`).
 
