@@ -12,6 +12,18 @@ import type {
   RegisterResponse,
   UserTenantMembership,
 } from "./auth-types";
+import type {
+  BuildingResponse,
+  CreateBuildingRequest,
+  CreateFacilityUnitRequest,
+  CreateFloorRequest,
+  CreateSiteRequest,
+  FacilityUnitResponse,
+  FloorResponse,
+  PagedResult,
+  SiteHierarchyResponse,
+  SiteResponse,
+} from "./facilities-types";
 
 export interface HealthCheckResponse {
   status: "Healthy" | "Unhealthy" | "Degraded";
@@ -252,6 +264,108 @@ export class ApiClient {
         method: "GET",
         headers: { "X-Tenant-Id": tenantId },
       },
+      { authenticated: true }
+    );
+  }
+
+  async listSites(
+    tenantId: string,
+    params?: { page?: number; pageSize?: number; search?: string; status?: string }
+  ): Promise<PagedResult<SiteResponse>> {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+    if (params?.search) qs.set("search", params.search);
+    if (params?.status) qs.set("status", params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+
+    return this.request<PagedResult<SiteResponse>>(
+      `/api/v1/sites${suffix}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getSiteHierarchy(
+    tenantId: string,
+    siteId: string,
+    includeArchived = false
+  ): Promise<SiteHierarchyResponse> {
+    return this.request<SiteHierarchyResponse>(
+      `/api/v1/sites/${siteId}/hierarchy?includeArchived=${includeArchived}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createSite(tenantId: string, payload: CreateSiteRequest): Promise<SiteResponse> {
+    return this.request<SiteResponse>(
+      "/api/v1/sites",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveSite(tenantId: string, siteId: string, expectedVersion: number): Promise<SiteResponse> {
+    return this.request<SiteResponse>(
+      `/api/v1/sites/${siteId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async restoreSite(tenantId: string, siteId: string, expectedVersion: number): Promise<SiteResponse> {
+    return this.request<SiteResponse>(
+      `/api/v1/sites/${siteId}/restore`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async createBuilding(tenantId: string, payload: CreateBuildingRequest): Promise<BuildingResponse> {
+    return this.request<BuildingResponse>(
+      "/api/v1/buildings",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveBuilding(tenantId: string, buildingId: string, expectedVersion: number): Promise<BuildingResponse> {
+    return this.request<BuildingResponse>(
+      `/api/v1/buildings/${buildingId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async createFloor(tenantId: string, payload: CreateFloorRequest): Promise<FloorResponse> {
+    return this.request<FloorResponse>(
+      "/api/v1/floors",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveFloor(tenantId: string, floorId: string, expectedVersion: number): Promise<FloorResponse> {
+    return this.request<FloorResponse>(
+      `/api/v1/floors/${floorId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async createUnit(tenantId: string, payload: CreateFacilityUnitRequest): Promise<FacilityUnitResponse> {
+    return this.request<FacilityUnitResponse>(
+      "/api/v1/units",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveUnit(tenantId: string, unitId: string, expectedVersion: number): Promise<FacilityUnitResponse> {
+    return this.request<FacilityUnitResponse>(
+      `/api/v1/units/${unitId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
       { authenticated: true }
     );
   }

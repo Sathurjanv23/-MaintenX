@@ -5,6 +5,7 @@ using System.Security;
 using MaintenX.Api.Application.Tenancy.Context;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
+using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -75,6 +76,26 @@ public class MaintenXDbContext : DbContext
     /// Authoritative global platform role grants database set (not tenant-scoped).
     /// </summary>
     public DbSet<PlatformRoleGrant> PlatformRoleGrants => Set<PlatformRoleGrant>();
+
+    /// <summary>
+    /// Tenant-owned facility sites/campuses database set.
+    /// </summary>
+    public DbSet<Site> Sites => Set<Site>();
+
+    /// <summary>
+    /// Tenant-owned buildings database set.
+    /// </summary>
+    public DbSet<Building> Buildings => Set<Building>();
+
+    /// <summary>
+    /// Tenant-owned floors database set.
+    /// </summary>
+    public DbSet<Floor> Floors => Set<Floor>();
+
+    /// <summary>
+    /// Tenant-owned facility units/rooms/zones database set.
+    /// </summary>
+    public DbSet<FacilityUnit> FacilityUnits => Set<FacilityUnit>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
