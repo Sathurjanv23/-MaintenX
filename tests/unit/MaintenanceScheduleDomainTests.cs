@@ -49,13 +49,13 @@ public sealed class MaintenanceScheduleDomainTests
 
         Assert.Throws<ArgumentException>(() => MaintenanceSchedule.CreateRuntime(
             TenantId, "pm-01", "Pump Service", "Inspect seals", null,
-            WorkOrderCategory.Preventive, WorkOrderPriority.Medium, 60,
+            WorkOrderCategory.Mechanical, WorkOrderPriority.Medium, 60,
             SiteId, null, null, null, Guid.Empty, null, null, null,
             rule, Now, null, UserId, Now));
 
         var sched = MaintenanceSchedule.CreateRuntime(
             TenantId, " pm-01 ", "Pump Service", "Inspect seals", "Lockout/Tagout required",
-            WorkOrderCategory.Preventive, WorkOrderPriority.High, 90,
+            WorkOrderCategory.Mechanical, WorkOrderPriority.High, 90,
             SiteId, null, null, null, AssetId, null, null, null,
             rule, Now, null, UserId, Now, activateImmediately: true);
 
@@ -71,7 +71,7 @@ public sealed class MaintenanceScheduleDomainTests
         var rule = CalendarRecurrenceRule.Create(CalendarRecurrenceFrequency.Monthly, dayOfMonth: 15);
         var sched = MaintenanceSchedule.CreateCalendar(
             TenantId, "hvac-m", "Monthly Filter Check", "Replace pre-filters", "Wear PPE",
-            WorkOrderCategory.Preventive, WorkOrderPriority.Medium, 45, 3,
+            WorkOrderCategory.Hvac, WorkOrderPriority.Medium, 45, 3,
             SiteId, null, null, null, AssetId, null, null, null,
             rule, Now, Now.AddYears(1), UserId, Now);
 
@@ -95,7 +95,7 @@ public sealed class MaintenanceScheduleDomainTests
         Assert.Null(sched.NextDueAtUtc);
         Assert.Throws<InvalidOperationException>(() => sched.Activate(Now.AddDays(4), Now.AddDays(4)));
         Assert.Throws<InvalidOperationException>(() => sched.UpdateMetadata(
-            "New", "Desc", null, WorkOrderCategory.Preventive, WorkOrderPriority.Low, null, 0, null, null, null, null, Now.AddDays(4)));
+            "New", "Desc", null, WorkOrderCategory.General, WorkOrderPriority.Low, null, 0, null, null, null, null, Now.AddDays(4)));
     }
 
     [Fact]

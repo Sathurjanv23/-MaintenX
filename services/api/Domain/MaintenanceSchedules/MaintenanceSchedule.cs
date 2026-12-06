@@ -31,7 +31,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
     public MaintenanceScheduleStatus Status { get; private set; } = MaintenanceScheduleStatus.Draft;
     public MaintenanceRecurrenceType RecurrenceType { get; private set; }
 
-    public WorkOrderCategory WorkOrderCategory { get; private set; } = WorkOrderCategory.Preventive;
+    public WorkOrderCategory WorkOrderCategory { get; private set; } = WorkOrderCategory.General;
     public WorkOrderPriority WorkOrderPriority { get; private set; } = WorkOrderPriority.Medium;
     public int? EstimatedDurationMinutes { get; private set; }
     public int LeadTimeDays { get; private set; }
