@@ -40,9 +40,9 @@ public sealed class AssetCategory : ITenantEntity
         }
 
         var normalizedCode = Site.NormalizeAndValidateCode(code, nameof(code));
-        var normalizedName = Site.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        var normalizedDescription = Site.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var normalizedName = Site.ValidateRequiredText(name, MaxNameLength, nameof(name));
+        var normalizedDescription = Site.ValidateOptionalText(description, MaxDescriptionLength, nameof(description));
+        var timestamp = Asset.EnsureUtc(utcNow);
 
         return new AssetCategory
         {
@@ -69,9 +69,9 @@ public sealed class AssetCategory : ITenantEntity
             throw new InvalidOperationException("Archived asset categories cannot be modified until restored.");
         }
 
-        var normalizedName = Site.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        var normalizedDescription = Site.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var normalizedName = Site.ValidateRequiredText(name, MaxNameLength, nameof(name));
+        var normalizedDescription = Site.ValidateOptionalText(description, MaxDescriptionLength, nameof(description));
+        var timestamp = Asset.EnsureUtc(utcNow);
 
         if (string.Equals(Name, normalizedName, StringComparison.Ordinal) &&
             string.Equals(Description, normalizedDescription, StringComparison.Ordinal))
@@ -93,7 +93,7 @@ public sealed class AssetCategory : ITenantEntity
             throw new InvalidOperationException("Asset category is already archived.");
         }
 
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = Asset.EnsureUtc(utcNow);
         Status = AssetCategoryStatus.Archived;
         ArchivedAtUtc = timestamp;
         UpdatedAtUtc = timestamp;
@@ -107,7 +107,7 @@ public sealed class AssetCategory : ITenantEntity
             throw new InvalidOperationException("Only archived asset categories can be restored.");
         }
 
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = Asset.EnsureUtc(utcNow);
         Status = AssetCategoryStatus.Active;
         ArchivedAtUtc = null;
         UpdatedAtUtc = timestamp;

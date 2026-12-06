@@ -54,6 +54,8 @@ public sealed class Asset : ITenantEntity
     {
     }
 
+    public static DateTime EnsureUtc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value.ToUniversalTime(), DateTimeKind.Utc);
+
     public static string NormalizeAndValidateAssetTag(string assetTag, string paramName = "assetTag")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assetTag, paramName);
@@ -168,14 +170,14 @@ public sealed class Asset : ITenantEntity
         ValidateDates(purchaseDate, installationDate, warrantyStartDate, warrantyEndDate);
 
         var normalizedTag = NormalizeAndValidateAssetTag(assetTag, nameof(assetTag));
-        var normalizedName = Site.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        var normalizedDescription = Site.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
-        var normalizedManufacturer = Site.NormalizeOptionalText(manufacturer, MaxManufacturerLength, nameof(manufacturer));
-        var normalizedModelNumber = Site.NormalizeOptionalText(modelNumber, MaxModelNumberLength, nameof(modelNumber));
-        var normalizedSerialNumber = Site.NormalizeOptionalText(serialNumber, MaxSerialNumberLength, nameof(serialNumber));
-        var normalizedWarrantyProvider = Site.NormalizeOptionalText(warrantyProvider, MaxWarrantyProviderLength, nameof(warrantyProvider));
-        var normalizedWarrantyNotes = Site.NormalizeOptionalText(warrantyNotes, MaxWarrantyNotesLength, nameof(warrantyNotes));
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var normalizedName = Site.ValidateRequiredText(name, MaxNameLength, nameof(name));
+        var normalizedDescription = Site.ValidateOptionalText(description, MaxDescriptionLength, nameof(description));
+        var normalizedManufacturer = Site.ValidateOptionalText(manufacturer, MaxManufacturerLength, nameof(manufacturer));
+        var normalizedModelNumber = Site.ValidateOptionalText(modelNumber, MaxModelNumberLength, nameof(modelNumber));
+        var normalizedSerialNumber = Site.ValidateOptionalText(serialNumber, MaxSerialNumberLength, nameof(serialNumber));
+        var normalizedWarrantyProvider = Site.ValidateOptionalText(warrantyProvider, MaxWarrantyProviderLength, nameof(warrantyProvider));
+        var normalizedWarrantyNotes = Site.ValidateOptionalText(warrantyNotes, MaxWarrantyNotesLength, nameof(warrantyNotes));
+        var timestamp = EnsureUtc(utcNow);
 
         return new Asset
         {
@@ -233,14 +235,14 @@ public sealed class Asset : ITenantEntity
 
         ValidateDates(purchaseDate, installationDate, warrantyStartDate, warrantyEndDate);
 
-        var normalizedName = Site.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        var normalizedDescription = Site.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
-        var normalizedManufacturer = Site.NormalizeOptionalText(manufacturer, MaxManufacturerLength, nameof(manufacturer));
-        var normalizedModelNumber = Site.NormalizeOptionalText(modelNumber, MaxModelNumberLength, nameof(modelNumber));
-        var normalizedSerialNumber = Site.NormalizeOptionalText(serialNumber, MaxSerialNumberLength, nameof(serialNumber));
-        var normalizedWarrantyProvider = Site.NormalizeOptionalText(warrantyProvider, MaxWarrantyProviderLength, nameof(warrantyProvider));
-        var normalizedWarrantyNotes = Site.NormalizeOptionalText(warrantyNotes, MaxWarrantyNotesLength, nameof(warrantyNotes));
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var normalizedName = Site.ValidateRequiredText(name, MaxNameLength, nameof(name));
+        var normalizedDescription = Site.ValidateOptionalText(description, MaxDescriptionLength, nameof(description));
+        var normalizedManufacturer = Site.ValidateOptionalText(manufacturer, MaxManufacturerLength, nameof(manufacturer));
+        var normalizedModelNumber = Site.ValidateOptionalText(modelNumber, MaxModelNumberLength, nameof(modelNumber));
+        var normalizedSerialNumber = Site.ValidateOptionalText(serialNumber, MaxSerialNumberLength, nameof(serialNumber));
+        var normalizedWarrantyProvider = Site.ValidateOptionalText(warrantyProvider, MaxWarrantyProviderLength, nameof(warrantyProvider));
+        var normalizedWarrantyNotes = Site.ValidateOptionalText(warrantyNotes, MaxWarrantyNotesLength, nameof(warrantyNotes));
+        var timestamp = EnsureUtc(utcNow);
 
         if (CategoryId == categoryId &&
             string.Equals(Name, normalizedName, StringComparison.Ordinal) &&
@@ -302,7 +304,7 @@ public sealed class Asset : ITenantEntity
             throw new InvalidOperationException("Retired assets cannot transition directly to Operational; transition to OutOfService for inspection first.");
         }
 
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = EnsureUtc(utcNow);
         Status = targetStatus;
         UpdatedAtUtc = timestamp;
         Version++;
@@ -322,7 +324,7 @@ public sealed class Asset : ITenantEntity
         }
 
         ValidateLocationHierarchy(siteId, buildingId, floorId, facilityUnitId);
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = EnsureUtc(utcNow);
 
         if (SiteId == siteId &&
             BuildingId == buildingId &&
@@ -348,7 +350,7 @@ public sealed class Asset : ITenantEntity
             throw new InvalidOperationException("Asset is already archived.");
         }
 
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = EnsureUtc(utcNow);
         Status = AssetStatus.Archived;
         ArchivedAtUtc = timestamp;
         UpdatedAtUtc = timestamp;
@@ -362,7 +364,7 @@ public sealed class Asset : ITenantEntity
             throw new InvalidOperationException("Only archived assets can be restored.");
         }
 
-        var timestamp = Site.EnsureUtc(utcNow, nameof(utcNow));
+        var timestamp = EnsureUtc(utcNow);
         Status = AssetStatus.OutOfService;
         ArchivedAtUtc = null;
         UpdatedAtUtc = timestamp;

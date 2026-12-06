@@ -95,10 +95,10 @@ public sealed class AssetLifecycleHistory : ITenantEntity
             ResultingBuildingId = resultingBuildingId,
             ResultingFloorId = resultingFloorId,
             ResultingFacilityUnitId = resultingFacilityUnitId,
-            Reason = Site.NormalizeOptionalText(reason, MaxReasonLength, nameof(reason)),
-            OccurredAtUtc = Site.EnsureUtc(occurredAtUtc, nameof(occurredAtUtc)),
+            Reason = Site.ValidateOptionalText(reason, MaxReasonLength, nameof(reason)),
+            OccurredAtUtc = Asset.EnsureUtc(occurredAtUtc),
             ResultingVersion = resultingVersion,
-            CorrelationId = Site.NormalizeOptionalText(correlationId, MaxCorrelationIdLength, nameof(correlationId))
+            CorrelationId = Site.ValidateOptionalText(correlationId, MaxCorrelationIdLength, nameof(correlationId))
         };
     }
 }
