@@ -57,14 +57,19 @@ After publishing every task:
 
 ---
 
-### RULE 4 — FAILURE CONTAINMENT
+### RULE 4 — MANDATORY STRICT SEQUENTIAL CI GATE & FAILURE CONTAINMENT
 
-If an implementation task introduces a confirmed compilation, migration, security, or deterministic test failure:
+**GREEN CI FIRST — NEXT IMPLEMENTATION PR SECOND.**
 
-1. Correct the failure before continuing dependent implementation tasks.
-2. Use a separate focused stacked correction PR if the failing commit has already been published.
-3. Independent tasks may continue where safe.
-4. **Do not spread known failures through the stack.**
+1. Every internal implementation task MUST follow strict sequential execution:
+   - Implement, validate locally, commit, push, and open one focused PR targeting the immediate verified predecessor branch.
+   - Verify all **4 required GitHub Actions CI checks** (`Backend Build & Tests (.NET 10)`, `Frontend Lint & Build (Next.js)`, `Flutter Lint & Tests (Mobile)`, `Validate Docker Compose`) pass on the exact head SHA before beginning the next implementation task.
+   - **Do not** create the next implementation branch, start the next implementation task, or open future PRs while the current task's CI is pending or failing (applies to both dependent and independent tasks).
+2. If an implementation task introduces a confirmed compilation, migration, security, or deterministic test failure:
+   - Stop feature advancement immediately and inspect the actual failure logs.
+   - Fix the root cause via a focused corrective commit on the current PR (or a dedicated correction PR only if genuinely required), never amending published commits or force-pushing.
+   - Verify **4/4 green checks** on the corrected head before advancing.
+3. No waiting for intermediate merges; no routine user confirmation; manual merge only at final cumulative integration.
 
 ---
 

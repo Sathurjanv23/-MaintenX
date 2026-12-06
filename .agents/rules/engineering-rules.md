@@ -46,7 +46,7 @@ For EVERY feature:
 10. Create one focused conventional commit.
 11. Report branch name and commit SHA.
 12. Never automatically merge into main.
-13. Follow all mandatory preflight, validation, CI verification, failure containment, stacked PR, cumulative integration, and post-merge rules in [docs/project/CI-CD-ENGINEERING-STANDARD.md](../../docs/project/CI-CD-ENGINEERING-STANDARD.md).
+13. Follow all mandatory preflight, validation, strict sequential CI gate (`GREEN CI FIRST — NEXT IMPLEMENTATION PR SECOND`), stacked PR, cumulative integration, and post-merge rules in [docs/project/CI-CD-ENGINEERING-STANDARD.md](../../docs/project/CI-CD-ENGINEERING-STANDARD.md). Never start a new implementation branch while the current task's CI is pending or failing.
 
 ## Quality Rules
 - No fake implementations.
