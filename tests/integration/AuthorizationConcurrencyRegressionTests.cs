@@ -116,6 +116,8 @@ public class AuthorizationConcurrencyRegressionTests : IAsyncLifetime
         var owner = User.Create($"cc.own.{Guid.NewGuid():N}@maintenx.internal", "hash", UserStatus.Active, now);
         var inviteeEmail = $"cc.inv.{Guid.NewGuid():N}@maintenx.internal";
         var invitee = User.Create(inviteeEmail, "hash", UserStatus.Active, now);
+        var inviteeEmailVerification = EmailVerificationToken.Create(invitee.Id, inviteeEmail, System.Security.Cryptography.SHA256.HashData(Guid.NewGuid().ToByteArray()), now);
+        inviteeEmailVerification.MarkVerified(now);
         var inviteeSession = UserSession.Create(invitee.Id, now, TimeSpan.FromHours(1));
         var tenant = Tenant.Create("cc-org", "Concurrent Org", TenantStatus.Active);
         var ownerMem = TenantMembership.Create(tenant.Id, owner.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
@@ -123,6 +125,7 @@ public class AuthorizationConcurrencyRegressionTests : IAsyncLifetime
         using (var seedDb = CreateDbContext())
         {
             seedDb.Users.AddRange(owner, invitee);
+            seedDb.EmailVerificationTokens.Add(inviteeEmailVerification);
             seedDb.UserSessions.Add(inviteeSession);
             seedDb.Tenants.Add(tenant);
             using (seedDb.CreatePrivilegedTenantBypassScope("seed"))

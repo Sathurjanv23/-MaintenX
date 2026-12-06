@@ -73,5 +73,15 @@ public enum SecurityAuditEventType
     /// <summary>
     /// Platform Administrator grant was explicitly revoked by an authorized platform administrator.
     /// </summary>
-    PlatformAdministratorRevoked = 14
+    PlatformAdministratorRevoked = 14,
+
+    /// <summary>
+    /// Email ownership verification token was requested and dispatched.
+    /// </summary>
+    EmailVerificationRequested = 15,
+
+    /// <summary>
+    /// User email ownership was verified using a valid verification token.
+    /// </summary>
+    EmailVerified = 16
 }

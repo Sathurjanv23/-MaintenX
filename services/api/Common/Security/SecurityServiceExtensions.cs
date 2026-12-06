@@ -38,8 +38,29 @@ public static class SecurityServiceExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
-        // 1. Core TimeProvider (Injectable for deterministic testing)
+        // 1. Core TimeProvider & Email Delivery (fail-closed in deployed runtime unless SMTP is configured)
         services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<MaintenX.Api.Configuration.EmailDeliveryOptions>()
+            .Bind(configuration.GetSection(MaintenX.Api.Configuration.EmailDeliveryOptions.SectionName));
+
+        var emailDeliveryOptions = configuration
+            .GetSection(MaintenX.Api.Configuration.EmailDeliveryOptions.SectionName)
+            .Get<MaintenX.Api.Configuration.EmailDeliveryOptions>() ?? new MaintenX.Api.Configuration.EmailDeliveryOptions();
+
+        if (emailDeliveryOptions.Enabled && !string.IsNullOrWhiteSpace(emailDeliveryOptions.SmtpHost))
+        {
+            services.TryAddSingleton<MaintenX.Api.Application.Auth.Services.IEmailDeliveryService, MaintenX.Api.Application.Auth.Services.SmtpEmailDeliveryService>();
+        }
+        else if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
+        {
+            services.TryAddSingleton<MaintenX.Api.Application.Auth.Services.IEmailDeliveryService, MaintenX.Api.Application.Auth.Services.LoggingEmailDeliveryService>();
+        }
+        else
+        {
+            services.TryAddSingleton<MaintenX.Api.Application.Auth.Services.IEmailDeliveryService, MaintenX.Api.Application.Auth.Services.FailClosedEmailDeliveryService>();
+        }
+
+        services.AddScoped<MaintenX.Api.Application.Auth.Services.IEmailVerificationService, MaintenX.Api.Application.Auth.Services.EmailVerificationService>();
 
         // 2. JWT Configuration & Key Ring
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();

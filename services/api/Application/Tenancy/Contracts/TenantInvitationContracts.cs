@@ -56,8 +56,8 @@ public sealed record AcceptTenantInvitationResult(
     public static AcceptTenantInvitationResult BadRequest(string message, string errorCode = "INVALID_INVITATION") =>
         new(false, null, StatusCodes.Status400BadRequest, errorCode, message);
 
-    public static AcceptTenantInvitationResult Forbidden(string message) =>
-        new(false, null, StatusCodes.Status403Forbidden, "FORBIDDEN", message);
+    public static AcceptTenantInvitationResult Forbidden(string message, string errorCode = "FORBIDDEN") =>
+        new(false, null, StatusCodes.Status403Forbidden, errorCode, message);
 
     public static AcceptTenantInvitationResult NotFound(string message = "Invitation not found.") =>
         new(false, null, StatusCodes.Status404NotFound, "NOT_FOUND", message);

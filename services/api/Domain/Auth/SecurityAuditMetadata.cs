@@ -37,6 +37,8 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         public const string AdminAction = "admin_action";
         public const string PlatformAdministratorBootstrap = "platform_administrator_bootstrap";
         public const string PlatformAdministratorRevocation = "platform_administrator_revocation";
+        public const string EmailVerificationRequested = "email_verification_requested";
+        public const string EmailVerified = "email_verified";
     }
 
     public static class Actions
@@ -57,6 +59,8 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         public const string AuditLogged = "audit_logged";
         public const string PlatformAdministratorGranted = "platform_administrator_granted";
         public const string PlatformAdministratorRevoked = "platform_administrator_revoked";
+        public const string EmailVerificationSent = "email_verification_sent";
+        public const string EmailVerified = "email_verified";
     }
 
     public static class Lineages
@@ -95,7 +99,9 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         Reasons.ConcurrencyConflict,
         Reasons.AdminAction,
         Reasons.PlatformAdministratorBootstrap,
-        Reasons.PlatformAdministratorRevocation
+        Reasons.PlatformAdministratorRevocation,
+        Reasons.EmailVerificationRequested,
+        Reasons.EmailVerified
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
@@ -118,7 +124,9 @@ public sealed class SecurityAuditMetadata : IEquatable<SecurityAuditMetadata>
         Actions.RateLimited,
         Actions.AuditLogged,
         Actions.PlatformAdministratorGranted,
-        Actions.PlatformAdministratorRevoked
+        Actions.PlatformAdministratorRevoked,
+        Actions.EmailVerificationSent,
+        Actions.EmailVerified
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

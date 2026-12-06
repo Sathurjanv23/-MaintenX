@@ -119,6 +119,8 @@ public class TenantInvitationAcceptanceIntegrationTests : IAsyncLifetime
         var owner = User.Create($"acc.own.{Guid.NewGuid():N}@maintenx.internal", "hash", UserStatus.Active, now);
         var inviteeEmail = $"acc.inv.{Guid.NewGuid():N}@maintenx.internal";
         var invitee = User.Create(inviteeEmail, "hash", UserStatus.Active, now);
+        var inviteeVerification = EmailVerificationToken.Create(invitee.Id, inviteeEmail, System.Security.Cryptography.SHA256.HashData(Guid.NewGuid().ToByteArray()), now);
+        inviteeVerification.MarkVerified(now);
         var inviteeSession = UserSession.Create(invitee.Id, now, TimeSpan.FromHours(1));
         var tenant = Tenant.Create("acc-org", "Acceptance Org", TenantStatus.Active);
         var ownerMembership = TenantMembership.Create(tenant.Id, owner.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
@@ -126,6 +128,7 @@ public class TenantInvitationAcceptanceIntegrationTests : IAsyncLifetime
         using (var seedDb = CreateDbContext())
         {
             seedDb.Users.AddRange(owner, invitee);
+            seedDb.EmailVerificationTokens.Add(inviteeVerification);
             seedDb.UserSessions.Add(inviteeSession);
             seedDb.Tenants.Add(tenant);
             using (seedDb.CreatePrivilegedTenantBypassScope("seed"))
@@ -234,6 +237,65 @@ public class TenantInvitationAcceptanceIntegrationTests : IAsyncLifetime
             var acceptRes = await acceptSvc.AcceptInvitationAsync(new AcceptTenantInvitationRequest(rawToken));
             Assert.False(acceptRes.IsSuccess);
             Assert.Equal(StatusCodes.Status403Forbidden, acceptRes.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AcceptInvitation_UnverifiedEmailUser_Returns403Forbidden()
+    {
+        var now = DateTime.UtcNow;
+        var owner = User.Create($"uv.own.{Guid.NewGuid():N}@maintenx.internal", "hash", UserStatus.Active, now);
+        var inviteeEmail = $"uv.inv.{Guid.NewGuid():N}@maintenx.internal";
+        var unverifiedUser = User.Create(inviteeEmail, "hash", UserStatus.Active, now);
+        var session = UserSession.Create(unverifiedUser.Id, now, TimeSpan.FromHours(1));
+        var tenant = Tenant.Create("unverified-email-org", "Unverified Email Org", TenantStatus.Active);
+        var ownerMembership = TenantMembership.Create(tenant.Id, owner.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
+
+        using (var seedDb = CreateDbContext())
+        {
+            seedDb.Users.AddRange(owner, unverifiedUser);
+            seedDb.UserSessions.Add(session);
+            seedDb.Tenants.Add(tenant);
+            using (seedDb.CreatePrivilegedTenantBypassScope("seed"))
+            {
+                seedDb.TenantMemberships.Add(ownerMembership);
+                await seedDb.SaveChangesAsync();
+            }
+        }
+
+        string rawToken;
+        var ownerAccessor = new TenantContextAccessor();
+        ownerAccessor.SetContext(new TenantContext(tenant.Id, tenant.Slug, tenant.DisplayName, owner.Id, ownerMembership.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
+        using (var createDb = CreateDbContext(ownerAccessor))
+        {
+            var createSvc = new TenantInvitationService(
+                createDb,
+                new StubEvaluator(owner.Id, tenant.Id, ownerMembership.Id, TenantMembershipRole.Owner),
+                new HttpContextAccessor(),
+                new StubAuth(new ClaimsPrincipal()),
+                TimeProvider.System,
+                NullLogger<TenantInvitationService>.Instance);
+
+            var createRes = await createSvc.CreateInvitationAsync(new CreateTenantInvitationRequest(inviteeEmail, TenantMembershipRole.Member));
+            Assert.True(createRes.IsSuccess);
+            rawToken = createRes.RawToken!;
+        }
+
+        using (var acceptDb = CreateDbContext())
+        {
+            var principal = CreatePrincipal(unverifiedUser.Id, session.Id, unverifiedUser.SecurityStamp);
+            var acceptSvc = new TenantInvitationService(
+                acceptDb,
+                new StubEvaluator(Guid.Empty, Guid.Empty, Guid.Empty, TenantMembershipRole.Member),
+                new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } },
+                new StubAuth(principal),
+                TimeProvider.System,
+                NullLogger<TenantInvitationService>.Instance);
+
+            var acceptRes = await acceptSvc.AcceptInvitationAsync(new AcceptTenantInvitationRequest(rawToken));
+            Assert.False(acceptRes.IsSuccess);
+            Assert.Equal(StatusCodes.Status403Forbidden, acceptRes.StatusCode);
+            Assert.Equal("EMAIL_NOT_VERIFIED", acceptRes.ErrorCode);
         }
     }
 }
