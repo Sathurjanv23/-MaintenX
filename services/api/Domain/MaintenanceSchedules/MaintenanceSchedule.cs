@@ -1,5 +1,6 @@
 namespace MaintenX.Api.Domain.MaintenanceSchedules;
 
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Tenants;
@@ -46,8 +47,89 @@ public sealed class MaintenanceSchedule : ITenantEntity
     public Guid? DefaultTechnicianTeamId { get; private set; }
     public Guid? DefaultAssignedToUserId { get; private set; }
 
-    public CalendarRecurrenceRule? CalendarRule { get; private set; }
-    public RuntimeRecurrenceRule? RuntimeRule { get; private set; }
+    public CalendarRecurrenceFrequency? CalendarFrequency { get; private set; }
+    public int? CalendarInterval { get; private set; }
+    public int? CalendarDaysOfWeekMask { get; private set; }
+    public int? CalendarDayOfMonth { get; private set; }
+    public int? CalendarMonthOfYear { get; private set; }
+    public int? CalendarTimeOfDayMinutes { get; private set; }
+    public string? CalendarTimeZoneId { get; private set; }
+    public int? CalendarMaxCatchUpOccurrences { get; private set; }
+
+    public EquipmentMeterUnit? RuntimeMeterUnit { get; private set; }
+    public decimal? RuntimeThresholdInterval { get; private set; }
+    public decimal? RuntimeStartingBaselineReading { get; private set; }
+    public int? RuntimeMaxOccurrencesPerBatch { get; private set; }
+
+    [NotMapped]
+    public CalendarRecurrenceRule? CalendarRule
+    {
+        get => CalendarFrequency.HasValue
+            ? CalendarRecurrenceRule.Create(
+                CalendarFrequency.Value,
+                CalendarInterval ?? 1,
+                CalendarDaysOfWeekMask ?? 0,
+                CalendarDayOfMonth,
+                CalendarMonthOfYear,
+                CalendarTimeOfDayMinutes ?? 480,
+                CalendarTimeZoneId ?? "UTC",
+                CalendarMaxCatchUpOccurrences ?? CalendarRecurrenceRule.DefaultMaxCatchUpOccurrences)
+            : null;
+        private set
+        {
+            if (value is null)
+            {
+                CalendarFrequency = null;
+                CalendarInterval = null;
+                CalendarDaysOfWeekMask = null;
+                CalendarDayOfMonth = null;
+                CalendarMonthOfYear = null;
+                CalendarTimeOfDayMinutes = null;
+                CalendarTimeZoneId = null;
+                CalendarMaxCatchUpOccurrences = null;
+            }
+            else
+            {
+                CalendarFrequency = value.Frequency;
+                CalendarInterval = value.Interval;
+                CalendarDaysOfWeekMask = value.DaysOfWeekMask;
+                CalendarDayOfMonth = value.DayOfMonth;
+                CalendarMonthOfYear = value.MonthOfYear;
+                CalendarTimeOfDayMinutes = value.TimeOfDayMinutes;
+                CalendarTimeZoneId = value.TimeZoneId;
+                CalendarMaxCatchUpOccurrences = value.MaxCatchUpOccurrences;
+            }
+        }
+    }
+
+    [NotMapped]
+    public RuntimeRecurrenceRule? RuntimeRule
+    {
+        get => RuntimeMeterUnit.HasValue && RuntimeThresholdInterval.HasValue
+            ? RuntimeRecurrenceRule.Create(
+                RuntimeMeterUnit.Value,
+                RuntimeThresholdInterval.Value,
+                RuntimeStartingBaselineReading ?? 0m,
+                RuntimeMaxOccurrencesPerBatch ?? RuntimeRecurrenceRule.MaxAllowedOccurrencesPerBatch)
+            : null;
+        private set
+        {
+            if (value is null)
+            {
+                RuntimeMeterUnit = null;
+                RuntimeThresholdInterval = null;
+                RuntimeStartingBaselineReading = null;
+                RuntimeMaxOccurrencesPerBatch = null;
+            }
+            else
+            {
+                RuntimeMeterUnit = value.MeterUnit;
+                RuntimeThresholdInterval = value.ThresholdInterval;
+                RuntimeStartingBaselineReading = value.StartingBaselineReading;
+                RuntimeMaxOccurrencesPerBatch = value.MaxOccurrencesPerBatch;
+            }
+        }
+    }
 
     public DateTime StartAtUtc { get; private set; }
     public DateTime? EndAtUtc { get; private set; }
