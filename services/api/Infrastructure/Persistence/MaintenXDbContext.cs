@@ -8,6 +8,7 @@ using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -112,6 +113,21 @@ public class MaintenXDbContext : DbContext
     /// Append-only tenant-owned asset lifecycle history records database set.
     /// </summary>
     public DbSet<AssetLifecycleHistory> AssetLifecycleHistories => Set<AssetLifecycleHistory>();
+
+    /// <summary>
+    /// Tenant-scoped membership-to-site authorization assignments database set.
+    /// </summary>
+    public DbSet<TenantSiteAssignment> TenantSiteAssignments => Set<TenantSiteAssignment>();
+
+    /// <summary>
+    /// Tenant-scoped reactive maintenance work orders database set.
+    /// </summary>
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+
+    /// <summary>
+    /// Append-only tenant-owned work order lifecycle and assignment history database set.
+    /// </summary>
+    public DbSet<WorkOrderHistory> WorkOrderHistories => Set<WorkOrderHistory>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
