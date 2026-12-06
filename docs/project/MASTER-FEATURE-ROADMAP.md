@@ -2,10 +2,10 @@
 
 **Document ID:** MASTER-FEATURE-ROADMAP
 **Audit Reference:** PROJECT-AUDIT-001
-**Audit Date:** 2026-11-25
+**Audit Date:** 2026-12-06
 **Auditor Roles:** Senior .NET Software Architect, Technical Project Manager, Security Engineer
 **Repository:** `Sathurjanv23/-MaintenX`
-**Base Commit:** `b6eac47a5b8f2f7c91e1ee405393cf819cd35ac6` (PR #38 merged on `main`)
+**Closure Branch:** `docs/004-10-post-merge-closure` (pending final PR merge into `main`)
 
 ---
 
@@ -24,11 +24,11 @@
 
 | Req ID | Requirement Name | Scope & Detailed Description | Mapped Feature | Status | Realized Implementation vs Gaps |
 | :---: | :--- | :--- | :---: | :---: | :--- |
-| **FR-001** | Tenant Provisioning & Organization Lifecycle | Provision tenant entities, configure subscription tiers, assign administrative owners, and manage tenant lifecycle states (`PendingOnboarding`, `Active`, `Suspended`, `Deactivated`). | FEAT-001 / FEAT-003 | **PARTIAL** | **Backend**: `Tenant`, `TenantService`, `POST /api/v1/tenants`, `GET /api/v1/tenants/me`, `GET/PATCH /api/v1/tenants/{id}`, durable `TenantAuditEvent`.<br/>**Gaps**: Platform-admin HTTP lifecycle routes (`/activate`, `/suspend`, `/deactivate`) blocked pending `FEAT-004`; Next.js tenant portal. |
+| **FR-001** | Tenant Provisioning & Organization Lifecycle | Provision tenant entities, configure subscription tiers, assign administrative owners, and manage tenant lifecycle states (`PendingOnboarding`, `Active`, `Suspended`, `Deactivated`). | FEAT-001 / FEAT-003 / FEAT-004 | **COMPLETE** *(Backend)* | **Backend**: `Tenant`, `TenantService`, `PlatformTenantReviewService`, `PlatformTenantLifecycleService`, `/api/v1/tenants*`, `/api/v1/platform/tenants*`, durable `TenantAuditEvent`.<br/>**Gaps**: Next.js tenant portal UI (`FEAT-005+`). |
 | **FR-002** | Multi-Tenant Data Isolation & Scoped Queries | Guarantee strict tenant isolation on all business domain read/write queries via contextual tenant filters, preventing cross-tenant data leakage. | FEAT-003 | **COMPLETE** *(Platform Core)* | **Backend**: `ITenantEntity`, `TenantResolutionMiddleware`, `TenantResolutionService`, `ITenantContextAccessor`, EF Core global query filters & `SaveChanges` write ownership guards.<br/>**Gaps**: Future domain modules (`FEAT-006+`) must implement `ITenantEntity`. |
 | **FR-003** | User Registration & Credential Lifecycle | Secure onboarding of user identities, validation of password complexity (&ge; 12 chars), PBKDF2 credential hashing, transparent rehash, and password change. | FEAT-002 | **PARTIAL** | **Backend**: **COMPLETE** (`POST /api/v1/auth/register`, `POST /api/v1/auth/change-password`, PBKDF2 HMAC-SHA256).<br/>**Gaps**: Web frontend and mobile registration UI. |
 | **FR-004** | User Authentication & Session Management | Authenticate credentials, issue short-lived JWT access tokens (15m) and rotating refresh tokens (7d), enforce rolling lockout (5 attempts / 15m), and handle session revocation. | FEAT-002 | **PARTIAL** | **Backend**: **COMPLETE** (`POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, row locking, replay protection).<br/>**Gaps**: Web and mobile login screens. |
-| **FR-005** | Role-Based Access Control (RBAC) & Permissions | Assign roles (SuperAdmin, TenantAdmin, FacilityManager, Technician, Occupant) and validate fine-grained permissions on protected API routes. | *FEAT-004* | **PARTIAL** | **Backend**: Step 4.1 domain/permission catalog (14 permissions, 56 role-matrix cases) and Step 4.2 `platform.platform_role_grants` persistence & PostgreSQL security verification complete.<br/>**Gaps**: Step 4.3+ runtime grant resolver, admin provisioning, and protected lifecycle endpoints. |
+| **FR-005** | Role-Based Access Control (RBAC) & Permissions | Assign roles and validate fine-grained permissions on protected API routes, platform administration, invitations, and ownership transfer. | FEAT-004 | **COMPLETE** *(Backend — Pending Closure PR Merge)* | **Backend**: 5 platform + 10 tenant permissions (`PermissionCatalog`), `PlatformGrantResolver`, `PlatformGrantService`, `TenantPermissionEvaluator`, `TenantInvitationService`, `TenantMembershipAdminService`, `AuthorizationAuditQueryService`, `PlatformAdminModule`, `TenantMembershipModule`, `ADR-0005`.<br/>**Gaps**: Web/Mobile RBAC UI (`FEAT-005+`). |
 | **FR-006** | Security Audit Trail & Event Logging | Persist append-only security logs for authentication, lockout, token rotation, and credential mutations with client IP tracking and zero secret leakage. | FEAT-002 | **COMPLETE** *(Backend)* | **Backend**: **COMPLETE** (`platform.security_audit_events` with JSONB metadata, non-cascading durability, client IP normalization).<br/>**Gaps**: Audit log viewer UI. |
 | **FR-007** | Facility Spatial Hierarchy | Manage physical facilities across a hierarchical structure: Campus &rarr; Building &rarr; Floor &rarr; Zone/Room with GPS coordinates, floor plans, and area boundaries. | *FEAT-006* | **NOT STARTED** | **Backend/UI**: Planned as `MaintenX.Modules.Facilities`. No code or database tables exist. |
 | **FR-008** | Equipment Asset Catalog & Lifecycle Tracking | Maintain comprehensive inventory of equipment assets, serial numbers, manufacturers, installation dates, warranty expirations, and replacement costs. | *FEAT-007* | **NOT STARTED** | **Backend/UI**: Planned as `MaintenX.Modules.Assets`. No code or database tables exist. |
@@ -64,7 +64,7 @@
 | **NFR-009** | Mobile Offline Resiliency | Field technicians can execute work orders without active cellular connectivity | **NOT STARTED** | Planned for Flutter offline sync milestone. |
 | **NFR-010** | Zero-Downtime Key Rotation | Rotate JWT signing keys without invalidating active tokens | **COMPLETE** | Implemented via `IJwtKeyRing` supporting retired verification keys with mandatory 24h retention. |
 | **NFR-011** | Secure Reverse Proxy Trust | Prevent IP spoofing through strict production allowlist validation | **COMPLETE** | Implemented via `TrustedProxyOptionsValidator` with fail-fast production startup validation. |
-| **NFR-012** | Automated CI/CD & Security Audit | Continuous build, automated lint, unit/integration testing, and dependency vulnerability scanning | **COMPLETE** | Fully configured in GitHub Actions (`.github/workflows/ci.yml`). 506 tests passing in CI. |
+| **NFR-012** | Automated CI/CD & Security Audit | Continuous build, automated lint, unit/integration testing, and dependency vulnerability scanning | **COMPLETE** | Fully configured in GitHub Actions (`.github/workflows/ci.yml`). 1,211 backend tests (777 unit + 434 PostgreSQL integration) passing. |
 
 ---
 
@@ -76,9 +76,9 @@ flowchart TD
     M1A["Milestone 1A: Database Foundation<br/>(FEAT-001)<br/>STATUS: COMPLETE"]
     M1B["Milestone 1B: Authentication Backend<br/>(FEAT-002 Tasks T1-T8)<br/>STATUS: COMPLETE"]
 
-    M1C["Milestone 1C: Multi-Tenancy Architecture<br/>(FEAT-003 Tasks 3.1-3.6.5)<br/>STATUS: FOUNDATION COMPLETE"]
-    M1D["Milestone 1D: RBAC & Platform Admin<br/>(PROPOSED: FEAT-004)<br/>PRIORITY: HIGHEST (NEXT)"]
-    M1E["Milestone 1E: Web & Mobile Auth UI<br/>(PROPOSED: FEAT-005)<br/>PRIORITY: HIGH"]
+    M1C["Milestone 1C: Multi-Tenancy Architecture<br/>(FEAT-003)<br/>STATUS: COMPLETE"]
+    M1D["Milestone 1D: RBAC & Platform Admin<br/>(FEAT-004)<br/>STATUS: COMPLETE (PENDING FINAL MERGE)"]
+    M1E["Milestone 1E: Web & Mobile Auth UI<br/>(PROPOSED: FEAT-005)<br/>PRIORITY: HIGHEST (NEXT)"]
 
     M2["Milestone 2: Facilities & Asset Catalog<br/>(PROPOSED: FEAT-006, FEAT-007)<br/>PRIORITY: MEDIUM"]
     M3["Milestone 3: Reactive Work Orders & Mobile Field App<br/>(PROPOSED: FEAT-008, FEAT-010)<br/>PRIORITY: MEDIUM-HIGH"]
