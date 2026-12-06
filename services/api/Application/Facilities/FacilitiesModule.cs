@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Mvc;
 
 public sealed class FacilitiesModule : IModule
 {
+    public IServiceCollection RegisterModule(IServiceCollection services, IConfiguration configuration) => services;
+
     public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         MapSiteEndpoints(endpoints);
