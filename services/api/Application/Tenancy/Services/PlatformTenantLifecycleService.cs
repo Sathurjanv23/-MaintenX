@@ -75,6 +75,7 @@ public sealed class PlatformTenantLifecycleService : IPlatformTenantLifecycleSer
             return await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+                await AcquireTenantLifecycleLockAsync(tenantId, cancellationToken);
 
                 var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
                 if (tenant is null)
@@ -183,6 +184,7 @@ public sealed class PlatformTenantLifecycleService : IPlatformTenantLifecycleSer
             return await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+                await AcquireTenantLifecycleLockAsync(tenantId, cancellationToken);
 
                 var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
                 if (tenant is null)
@@ -292,6 +294,7 @@ public sealed class PlatformTenantLifecycleService : IPlatformTenantLifecycleSer
             return await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+                await AcquireTenantLifecycleLockAsync(tenantId, cancellationToken);
 
                 var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
                 if (tenant is null)
@@ -339,6 +342,14 @@ public sealed class PlatformTenantLifecycleService : IPlatformTenantLifecycleSer
             _dbContext.ChangeTracker.Clear();
             return TenantLifecycleResult.Conflict("Tenant record was modified concurrently by another operation.");
         }
+    }
+
+    private Task AcquireTenantLifecycleLockAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var lockKey = BitConverter.ToInt64(tenantId.ToByteArray(), 0);
+        return _dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock({lockKey});",
+            cancellationToken);
     }
 
     private static bool TryValidateTenantId(Guid tenantId, out TenantLifecycleResult? error)
