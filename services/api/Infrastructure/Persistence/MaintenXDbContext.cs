@@ -3,6 +3,7 @@ namespace MaintenX.Api.Infrastructure.Persistence;
 using System.Reflection;
 using System.Security;
 using MaintenX.Api.Application.Tenancy.Context;
+using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
@@ -96,6 +97,21 @@ public class MaintenXDbContext : DbContext
     /// Tenant-owned facility units/rooms/zones database set.
     /// </summary>
     public DbSet<FacilityUnit> FacilityUnits => Set<FacilityUnit>();
+
+    /// <summary>
+    /// Tenant-owned equipment asset categories database set.
+    /// </summary>
+    public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
+
+    /// <summary>
+    /// Tenant-owned equipment assets database set.
+    /// </summary>
+    public DbSet<Asset> Assets => Set<Asset>();
+
+    /// <summary>
+    /// Append-only tenant-owned asset lifecycle history records database set.
+    /// </summary>
+    public DbSet<AssetLifecycleHistory> AssetLifecycleHistories => Set<AssetLifecycleHistory>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
