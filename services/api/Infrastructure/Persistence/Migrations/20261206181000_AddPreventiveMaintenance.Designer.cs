@@ -1198,12 +1198,12 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "AssetId").HasDatabaseName("ix_maintenance_schedules_tenant_id_asset_id");
                     b.HasIndex("TenantId", "ChecklistId").HasDatabaseName("ix_maintenance_schedules_tenant_id_checklist_id");
                     b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_maintenance_schedules_tenant_id_code");
-                    b.HasIndex("TenantId", "DefaultTechnicianTeamId").HasDatabaseName("ix_maintenance_schedules_tenant_id_default_technician_team_id");
+                    b.HasIndex("TenantId", "DefaultTechnicianTeamId").HasDatabaseName("ix_maint_sched_tenant_team");
                     b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id");
-                    b.HasIndex("TenantId", "AssetId", "Status", "RecurrenceType").HasDatabaseName("ix_maintenance_schedules_tenant_id_asset_id_status_recurrence_type");
-                    b.HasIndex("TenantId", "SiteId", "BuildingId").HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id");
-                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId").HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id");
-                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id_facility_unit_id");
+                    b.HasIndex("TenantId", "AssetId", "Status", "RecurrenceType").HasDatabaseName("ix_maint_sched_tenant_asset_status_type");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId").HasDatabaseName("ix_maint_sched_tenant_site_bld");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId").HasDatabaseName("ix_maint_sched_tenant_site_bld_flr");
+                    b.HasIndex("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasDatabaseName("ix_maint_sched_tenant_site_bld_flr_unit");
                     b.ToTable("maintenance_schedules", "platform", t =>
                         {
                             t.HasCheckConstraint("ck_maintenance_schedules_category", "work_order_category IN ('Electrical', 'Plumbing', 'Hvac', 'Mechanical', 'Structural', 'Safety', 'Cleaning', 'General')");
@@ -1218,11 +1218,11 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         });
                     b.HasOne("MaintenX.Api.Domain.Assets.Asset", null).WithMany().HasForeignKey("TenantId", "AssetId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_assets_tenant_id_asset_id");
                     b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceChecklist", null).WithMany().HasForeignKey("TenantId", "ChecklistId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_checklists_tenant_id_checklist_id");
-                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany().HasForeignKey("TenantId", "DefaultTechnicianTeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_teams_tenant_id_default_technician_team_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany().HasForeignKey("TenantId", "DefaultTechnicianTeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_teams");
                     b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_maintenance_schedules_sites_tenant_id_site_id");
-                    b.HasOne("MaintenX.Api.Domain.Facilities.Building", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId").HasPrincipalKey("TenantId", "SiteId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_buildings_tenant_id_site_id_building_id");
-                    b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_floors_tenant_id_site_id_building_id_floor_id");
-                    b.HasOne("MaintenX.Api.Domain.Facilities.FacilityUnit", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "FloorId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_schedules_facility_units_tenant_id_site_id_building_id_floor_id_facility_unit_id");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Building", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId").HasPrincipalKey("TenantId", "SiteId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_buildings");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_floors");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.FacilityUnit", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "FloorId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maint_sched_units");
                 });
 
             modelBuilder.Entity("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceScheduleOccurrence", b =>
@@ -1250,7 +1250,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_maintenance_schedule_occurrences_status", "status IN ('Pending', 'Generated', 'Skipped', 'Failed')");
                             t.HasCheckConstraint("ck_maintenance_schedule_occurrences_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
                         });
-                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "ScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_maintenance_schedule_occurrences_schedules_tenant_id_schedule_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "ScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_maint_sched_occ_schedule");
                 });
             modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrder", b =>
                 {
@@ -1332,7 +1332,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.Facilities.Floor", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_floors_tenant_id_site_id_building_id_floor_id");
                     b.HasOne("MaintenX.Api.Domain.Facilities.FacilityUnit", null).WithMany().HasForeignKey("TenantId", "SiteId", "BuildingId", "FloorId", "FacilityUnitId").HasPrincipalKey("TenantId", "SiteId", "BuildingId", "FloorId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_facility_units_tenant_id_site_id_building_id_floor_id_facility_unit_id");
                     b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.TechnicianTeam", null).WithMany().HasForeignKey("TenantId", "AssignedTeamId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_technician_teams_tenant_id_assigned_team_id");
-                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "MaintenanceScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_maintenance_schedules_tenant_id_maintenance_schedule_id");
+                    b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceSchedule", null).WithMany().HasForeignKey("TenantId", "MaintenanceScheduleId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_wo_maint_schedule");
                     b.HasOne("MaintenX.Api.Domain.MaintenanceSchedules.MaintenanceScheduleOccurrence", null).WithMany().HasForeignKey("TenantId", "MaintenanceScheduleOccurrenceId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_work_orders_occurrences_tenant_id_occurrence_id");
                 });
 

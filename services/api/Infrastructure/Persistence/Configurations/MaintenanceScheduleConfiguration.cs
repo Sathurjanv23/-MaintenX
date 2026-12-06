@@ -93,19 +93,19 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .HasDatabaseName("ix_maintenance_schedules_due_polling");
 
         builder.HasIndex(s => new { s.TenantId, s.AssetId, s.Status, s.RecurrenceType })
-            .HasDatabaseName("ix_maintenance_schedules_tenant_id_asset_id_status_recurrence_type");
+            .HasDatabaseName("ix_maint_sched_tenant_asset_status_type");
 
         builder.HasIndex(s => new { s.TenantId, s.SiteId })
             .HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id");
 
         builder.HasIndex(s => new { s.TenantId, s.SiteId, s.BuildingId })
-            .HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id");
+            .HasDatabaseName("ix_maint_sched_tenant_site_bld");
 
         builder.HasIndex(s => new { s.TenantId, s.SiteId, s.BuildingId, s.FloorId })
-            .HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id");
+            .HasDatabaseName("ix_maint_sched_tenant_site_bld_flr");
 
         builder.HasIndex(s => new { s.TenantId, s.SiteId, s.BuildingId, s.FloorId, s.FacilityUnitId })
-            .HasDatabaseName("ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id_facility_unit_id");
+            .HasDatabaseName("ix_maint_sched_tenant_site_bld_flr_unit");
 
         builder.HasIndex(s => new { s.TenantId, s.AssetId })
             .HasDatabaseName("ix_maintenance_schedules_tenant_id_asset_id");
@@ -114,7 +114,7 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .HasDatabaseName("ix_maintenance_schedules_tenant_id_checklist_id");
 
         builder.HasIndex(s => new { s.TenantId, s.DefaultTechnicianTeamId })
-            .HasDatabaseName("ix_maintenance_schedules_tenant_id_default_technician_team_id");
+            .HasDatabaseName("ix_maint_sched_tenant_team");
 
         builder.HasOne<Site>()
             .WithMany()
@@ -127,7 +127,7 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(s => new { s.TenantId, s.SiteId, s.BuildingId })
             .HasPrincipalKey(b => new { b.TenantId, b.SiteId, b.Id })
-            .HasConstraintName("fk_maintenance_schedules_buildings_tenant_id_site_id_building_id")
+            .HasConstraintName("fk_maint_sched_buildings")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -135,7 +135,7 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(s => new { s.TenantId, s.SiteId, s.BuildingId, s.FloorId })
             .HasPrincipalKey(f => new { f.TenantId, f.SiteId, f.BuildingId, f.Id })
-            .HasConstraintName("fk_maintenance_schedules_floors_tenant_id_site_id_building_id_floor_id")
+            .HasConstraintName("fk_maint_sched_floors")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -143,7 +143,7 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(s => new { s.TenantId, s.SiteId, s.BuildingId, s.FloorId, s.FacilityUnitId })
             .HasPrincipalKey(u => new { u.TenantId, u.SiteId, u.BuildingId, u.FloorId, u.Id })
-            .HasConstraintName("fk_maintenance_schedules_facility_units_tenant_id_site_id_building_id_floor_id_facility_unit_id")
+            .HasConstraintName("fk_maint_sched_units")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -167,7 +167,7 @@ public sealed class MaintenanceScheduleConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(s => new { s.TenantId, s.DefaultTechnicianTeamId })
             .HasPrincipalKey(team => new { team.TenantId, team.Id })
-            .HasConstraintName("fk_maintenance_schedules_teams_tenant_id_default_technician_team_id")
+            .HasConstraintName("fk_maint_sched_teams")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
     }
@@ -212,7 +212,7 @@ public sealed class MaintenanceScheduleOccurrenceConfiguration : IEntityTypeConf
             .WithMany()
             .HasForeignKey(o => new { o.TenantId, o.ScheduleId })
             .HasPrincipalKey(s => new { s.TenantId, s.Id })
-            .HasConstraintName("fk_maintenance_schedule_occurrences_schedules_tenant_id_schedule_id")
+            .HasConstraintName("fk_maint_sched_occ_schedule")
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

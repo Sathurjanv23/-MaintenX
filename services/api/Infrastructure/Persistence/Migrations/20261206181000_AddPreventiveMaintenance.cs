@@ -246,21 +246,21 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_maintenance_schedules_buildings_tenant_id_site_id_building_id",
+                        name: "fk_maint_sched_buildings",
                         columns: x => new { x.tenant_id, x.site_id, x.building_id },
                         principalSchema: "platform",
                         principalTable: "buildings",
                         principalColumns: new[] { "tenant_id", "site_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_maintenance_schedules_floors_tenant_id_site_id_building_id_floor_id",
+                        name: "fk_maint_sched_floors",
                         columns: x => new { x.tenant_id, x.site_id, x.building_id, x.floor_id },
                         principalSchema: "platform",
                         principalTable: "floors",
                         principalColumns: new[] { "tenant_id", "site_id", "building_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_maintenance_schedules_facility_units_tenant_id_site_id_building_id_floor_id_facility_unit_id",
+                        name: "fk_maint_sched_units",
                         columns: x => new { x.tenant_id, x.site_id, x.building_id, x.floor_id, x.facility_unit_id },
                         principalSchema: "platform",
                         principalTable: "facility_units",
@@ -281,7 +281,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_maintenance_schedules_teams_tenant_id_default_technician_team_id",
+                        name: "fk_maint_sched_teams",
                         columns: x => new { x.tenant_id, x.default_technician_team_id },
                         principalSchema: "platform",
                         principalTable: "technician_teams",
@@ -316,7 +316,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("ck_maintenance_schedule_occurrences_status", "status IN ('Pending', 'Generated', 'Skipped', 'Failed')");
                     table.CheckConstraint("ck_maintenance_schedule_occurrences_seq_positive", "sequence_number >= 1");
                     table.ForeignKey(
-                        name: "fk_maintenance_schedule_occurrences_schedules_tenant_id_schedule_id",
+                        name: "fk_maint_sched_occ_schedule",
                         columns: x => new { x.tenant_id, x.schedule_id },
                         principalSchema: "platform",
                         principalTable: "maintenance_schedules",
@@ -439,7 +439,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 columns: new[] { "status", "recurrence_type", "next_due_at_utc" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_maintenance_schedules_tenant_id_asset_id_status_recurrence_type",
+                name: "ix_maint_sched_tenant_asset_status_type",
                 schema: "platform",
                 table: "maintenance_schedules",
                 columns: new[] { "tenant_id", "asset_id", "status", "recurrence_type" });
@@ -451,19 +451,19 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "site_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_maintenance_schedules_tenant_id_site_id_building_id",
+                name: "ix_maint_sched_tenant_site_bld",
                 schema: "platform",
                 table: "maintenance_schedules",
                 columns: new[] { "tenant_id", "site_id", "building_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id",
+                name: "ix_maint_sched_tenant_site_bld_flr",
                 schema: "platform",
                 table: "maintenance_schedules",
                 columns: new[] { "tenant_id", "site_id", "building_id", "floor_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_maintenance_schedules_tenant_id_site_id_building_id_floor_id_facility_unit_id",
+                name: "ix_maint_sched_tenant_site_bld_flr_unit",
                 schema: "platform",
                 table: "maintenance_schedules",
                 columns: new[] { "tenant_id", "site_id", "building_id", "floor_id", "facility_unit_id" });
@@ -481,7 +481,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "checklist_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_maintenance_schedules_tenant_id_default_technician_team_id",
+                name: "ix_maint_sched_tenant_team",
                 schema: "platform",
                 table: "maintenance_schedules",
                 columns: new[] { "tenant_id", "default_technician_team_id" });
@@ -520,7 +520,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 filter: "maintenance_schedule_occurrence_id IS NOT NULL");
 
             migrationBuilder.AddForeignKey(
-                name: "fk_work_orders_maintenance_schedules_tenant_id_maintenance_schedule_id",
+                name: "fk_wo_maint_schedule",
                 schema: "platform",
                 table: "work_orders",
                 columns: new[] { "tenant_id", "maintenance_schedule_id" },
@@ -553,7 +553,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(name: "fk_work_orders_maintenance_schedules_tenant_id_maintenance_schedule_id", schema: "platform", table: "work_orders");
+            migrationBuilder.DropForeignKey(name: "fk_wo_maint_schedule", schema: "platform", table: "work_orders");
             migrationBuilder.DropForeignKey(name: "fk_work_orders_occurrences_tenant_id_occurrence_id", schema: "platform", table: "work_orders");
             migrationBuilder.DropForeignKey(name: "fk_work_orders_technician_teams_tenant_id_assigned_team_id", schema: "platform", table: "work_orders");
 

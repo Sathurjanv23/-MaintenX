@@ -170,7 +170,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .WithMany()
             .HasForeignKey(w => new { w.TenantId, w.MaintenanceScheduleId })
             .HasPrincipalKey(s => new { s.TenantId, s.Id })
-            .HasConstraintName("fk_work_orders_maintenance_schedules_tenant_id_maintenance_schedule_id")
+            .HasConstraintName("fk_wo_maint_schedule")
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
