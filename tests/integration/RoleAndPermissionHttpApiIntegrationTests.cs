@@ -141,7 +141,7 @@ public class RoleAndPermissionHttpApiIntegrationTests : IAsyncLifetime
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
 
-        // 1. Member queries effective permissions (200, only tenant.metadata.read)
+        // 1. Member queries effective permissions (200, tenant.metadata.read and tenant.facilities.read)
         using (var permReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/tenants/permissions/me"))
         {
             permReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", memberToken);
@@ -150,7 +150,7 @@ public class RoleAndPermissionHttpApiIntegrationTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, permResp.StatusCode);
             using var doc = JsonDocument.Parse(await permResp.Content.ReadAsStringAsync());
             Assert.Equal("Member", doc.RootElement.GetProperty("role").GetString());
-            Assert.Equal(1, doc.RootElement.GetProperty("permissions").GetArrayLength());
+            Assert.Equal(2, doc.RootElement.GetProperty("permissions").GetArrayLength());
         }
 
         // 2. Member denied audit log (403)
