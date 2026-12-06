@@ -71,6 +71,7 @@ public sealed class FacilitiesHttpApiIntegrationTests : IAsyncLifetime
                 });
             });
         _client = _factory.CreateClient();
+        _client.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
     }
 
     public async Task DisposeAsync()
