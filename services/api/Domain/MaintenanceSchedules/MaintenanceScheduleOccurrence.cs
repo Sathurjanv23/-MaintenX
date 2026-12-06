@@ -47,12 +47,12 @@ public sealed class MaintenanceScheduleOccurrence : ITenantEntity
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             ScheduleId = scheduleId,
-            OccurrenceKey = Asset.NormalizeRequiredText(occurrenceKey, MaxOccurrenceKeyLength, nameof(occurrenceKey)),
+            OccurrenceKey = MaintenanceDomainHelpers.NormalizeRequiredText(occurrenceKey, MaxOccurrenceKeyLength, nameof(occurrenceKey)),
             SequenceNumber = sequenceNumber,
-            ScheduledDueAtUtc = Asset.EnsureUtc(scheduledDueAtUtc, nameof(scheduledDueAtUtc)),
+            ScheduledDueAtUtc = MaintenanceDomainHelpers.EnsureUtc(scheduledDueAtUtc, nameof(scheduledDueAtUtc)),
             TriggerMeterValue = triggerMeterValue,
             Status = MaintenanceOccurrenceStatus.Pending,
-            CreatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow))
+            CreatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow))
         };
     }
 
@@ -69,20 +69,20 @@ public sealed class MaintenanceScheduleOccurrence : ITenantEntity
         Status = MaintenanceOccurrenceStatus.Generated;
         GeneratedWorkOrderId = workOrderId;
         FailureReason = null;
-        ProcessedAtUtc = Asset.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
+        ProcessedAtUtc = MaintenanceDomainHelpers.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
     }
 
     public void MarkSkipped(string reason, DateTime processedAtUtc)
     {
         Status = MaintenanceOccurrenceStatus.Skipped;
-        FailureReason = Asset.NormalizeOptionalText(reason, MaxReasonLength, nameof(reason));
-        ProcessedAtUtc = Asset.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
+        FailureReason = MaintenanceDomainHelpers.NormalizeOptionalText(reason, MaxReasonLength, nameof(reason));
+        ProcessedAtUtc = MaintenanceDomainHelpers.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
     }
 
     public void MarkFailed(string reason, DateTime processedAtUtc)
     {
         Status = MaintenanceOccurrenceStatus.Failed;
-        FailureReason = Asset.NormalizeRequiredText(reason, MaxReasonLength, nameof(reason));
-        ProcessedAtUtc = Asset.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
+        FailureReason = MaintenanceDomainHelpers.NormalizeRequiredText(reason, MaxReasonLength, nameof(reason));
+        ProcessedAtUtc = MaintenanceDomainHelpers.EnsureUtc(processedAtUtc, nameof(processedAtUtc));
     }
 }

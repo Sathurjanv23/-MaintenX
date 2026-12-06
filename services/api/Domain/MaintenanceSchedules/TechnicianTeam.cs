@@ -38,15 +38,15 @@ public sealed class TechnicianTeam : ITenantEntity
     {
         if (tenantId == Guid.Empty) throw new ArgumentException("TenantId is required.", nameof(tenantId));
         if (siteId.HasValue && siteId.Value == Guid.Empty) throw new ArgumentException("SiteId cannot be empty.", nameof(siteId));
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
 
         return new TechnicianTeam
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             SiteId = siteId,
-            Name = Asset.NormalizeRequiredText(name, MaxNameLength, nameof(name)),
-            Description = Asset.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description)),
+            Name = MaintenanceDomainHelpers.NormalizeRequiredText(name, MaxNameLength, nameof(name)),
+            Description = MaintenanceDomainHelpers.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description)),
             Status = TechnicianTeamStatus.Active,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
@@ -61,9 +61,9 @@ public sealed class TechnicianTeam : ITenantEntity
         if (siteId.HasValue && siteId.Value == Guid.Empty)
             throw new ArgumentException("SiteId cannot be empty.", nameof(siteId));
 
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
-        Name = Asset.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        Description = Asset.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
+        Name = MaintenanceDomainHelpers.NormalizeRequiredText(name, MaxNameLength, nameof(name));
+        Description = MaintenanceDomainHelpers.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
         SiteId = siteId;
         UpdatedAtUtc = now;
         Version++;
@@ -73,7 +73,7 @@ public sealed class TechnicianTeam : ITenantEntity
     {
         if (Status == TechnicianTeamStatus.Archived) return false;
         Status = TechnicianTeamStatus.Archived;
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
         return true;
     }
@@ -82,7 +82,7 @@ public sealed class TechnicianTeam : ITenantEntity
     {
         if (Status == TechnicianTeamStatus.Active) return false;
         Status = TechnicianTeamStatus.Active;
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
         return true;
     }
@@ -126,7 +126,7 @@ public sealed class TechnicianTeamMember : ITenantEntity
             UserId = userId,
             IsLead = isLead,
             IsActive = true,
-            AddedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow))
+            AddedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow))
         };
     }
 
@@ -134,6 +134,6 @@ public sealed class TechnicianTeamMember : ITenantEntity
     {
         if (!IsActive) return;
         IsActive = false;
-        RemovedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        RemovedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
     }
 }

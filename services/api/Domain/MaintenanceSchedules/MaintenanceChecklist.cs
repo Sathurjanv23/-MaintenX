@@ -58,8 +58,8 @@ public sealed class MaintenanceChecklistItem : ITenantEntity
             tenantId,
             checklistId,
             sortOrder,
-            Asset.NormalizeRequiredText(title, MaxTitleLength, nameof(title)),
-            Asset.NormalizeOptionalText(instructions, MaxInstructionsLength, nameof(instructions)),
+            MaintenanceDomainHelpers.NormalizeRequiredText(title, MaxTitleLength, nameof(title)),
+            MaintenanceDomainHelpers.NormalizeOptionalText(instructions, MaxInstructionsLength, nameof(instructions)),
             isRequired);
     }
 }
@@ -101,15 +101,15 @@ public sealed class MaintenanceChecklist : ITenantEntity
         DateTime utcNow)
     {
         if (tenantId == Guid.Empty) throw new ArgumentException("TenantId is required.", nameof(tenantId));
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
 
         var checklist = new MaintenanceChecklist
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Name = Asset.NormalizeRequiredText(name, MaxNameLength, nameof(name)),
-            Description = Asset.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description)),
-            SafetyGuidelines = Asset.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines)),
+            Name = MaintenanceDomainHelpers.NormalizeRequiredText(name, MaxNameLength, nameof(name)),
+            Description = MaintenanceDomainHelpers.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description)),
+            SafetyGuidelines = MaintenanceDomainHelpers.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines)),
             IsArchived = false,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
@@ -132,11 +132,11 @@ public sealed class MaintenanceChecklist : ITenantEntity
         DateTime utcNow)
     {
         if (IsArchived) throw new InvalidOperationException("Cannot update an archived checklist.");
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
 
-        Name = Asset.NormalizeRequiredText(name, MaxNameLength, nameof(name));
-        Description = Asset.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
-        SafetyGuidelines = Asset.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines));
+        Name = MaintenanceDomainHelpers.NormalizeRequiredText(name, MaxNameLength, nameof(name));
+        Description = MaintenanceDomainHelpers.NormalizeOptionalText(description, MaxDescriptionLength, nameof(description));
+        SafetyGuidelines = MaintenanceDomainHelpers.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines));
         if (items is not null)
         {
             SetItemsInternal(items);
@@ -149,7 +149,7 @@ public sealed class MaintenanceChecklist : ITenantEntity
     public bool Archive(DateTime utcNow)
     {
         if (IsArchived) return false;
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         IsArchived = true;
         ArchivedAtUtc = now;
         UpdatedAtUtc = now;
@@ -160,7 +160,7 @@ public sealed class MaintenanceChecklist : ITenantEntity
     public bool Restore(DateTime utcNow)
     {
         if (!IsArchived) return false;
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         IsArchived = false;
         ArchivedAtUtc = null;
         UpdatedAtUtc = now;

@@ -211,21 +211,21 @@ public sealed class MaintenanceSchedule : ITenantEntity
         if (leadTimeDays < 0 || leadTimeDays > MaxLeadTimeDays)
             throw new ArgumentOutOfRangeException(nameof(leadTimeDays), $"LeadTimeDays must be between 0 and {MaxLeadTimeDays}.");
 
-        var start = Asset.EnsureUtc(startAtUtc, nameof(startAtUtc));
-        var end = endAtUtc.HasValue ? Asset.EnsureUtc(endAtUtc.Value, nameof(endAtUtc)) : (DateTime?)null;
+        var start = MaintenanceDomainHelpers.EnsureUtc(startAtUtc, nameof(startAtUtc));
+        var end = endAtUtc.HasValue ? MaintenanceDomainHelpers.EnsureUtc(endAtUtc.Value, nameof(endAtUtc)) : (DateTime?)null;
         if (end.HasValue && end.Value <= start)
             throw new ArgumentException("EndAtUtc must be after StartAtUtc.", nameof(endAtUtc));
 
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
 
         return new MaintenanceSchedule
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Code = NormalizeAndValidateCode(code),
-            Title = Asset.NormalizeRequiredText(title, MaxTitleLength, nameof(title)),
-            Description = Asset.NormalizeRequiredText(description, MaxDescriptionLength, nameof(description)),
-            SafetyGuidelines = Asset.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines)),
+            Title = MaintenanceDomainHelpers.NormalizeRequiredText(title, MaxTitleLength, nameof(title)),
+            Description = MaintenanceDomainHelpers.NormalizeRequiredText(description, MaxDescriptionLength, nameof(description)),
+            SafetyGuidelines = MaintenanceDomainHelpers.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines)),
             Status = MaintenanceScheduleStatus.Draft,
             RecurrenceType = recurrenceType,
             WorkOrderCategory = category,
@@ -272,14 +272,14 @@ public sealed class MaintenanceSchedule : ITenantEntity
         if (leadTimeDays < 0 || leadTimeDays > MaxLeadTimeDays)
             throw new ArgumentOutOfRangeException(nameof(leadTimeDays), $"LeadTimeDays must be between 0 and {MaxLeadTimeDays}.");
 
-        var end = endAtUtc.HasValue ? Asset.EnsureUtc(endAtUtc.Value, nameof(endAtUtc)) : (DateTime?)null;
+        var end = endAtUtc.HasValue ? MaintenanceDomainHelpers.EnsureUtc(endAtUtc.Value, nameof(endAtUtc)) : (DateTime?)null;
         if (end.HasValue && end.Value <= StartAtUtc)
             throw new ArgumentException("EndAtUtc must be after StartAtUtc.", nameof(endAtUtc));
 
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
-        Title = Asset.NormalizeRequiredText(title, MaxTitleLength, nameof(title));
-        Description = Asset.NormalizeRequiredText(description, MaxDescriptionLength, nameof(description));
-        SafetyGuidelines = Asset.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
+        Title = MaintenanceDomainHelpers.NormalizeRequiredText(title, MaxTitleLength, nameof(title));
+        Description = MaintenanceDomainHelpers.NormalizeRequiredText(description, MaxDescriptionLength, nameof(description));
+        SafetyGuidelines = MaintenanceDomainHelpers.NormalizeOptionalText(safetyGuidelines, MaxSafetyGuidelinesLength, nameof(safetyGuidelines));
         WorkOrderCategory = category;
         WorkOrderPriority = priority;
         EstimatedDurationMinutes = estimatedDurationMinutes;
@@ -303,10 +303,10 @@ public sealed class MaintenanceSchedule : ITenantEntity
         CalendarRule = rule;
         if (nextDueAtUtc.HasValue)
         {
-            NextDueAtUtc = Asset.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc));
+            NextDueAtUtc = MaintenanceDomainHelpers.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc));
         }
 
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
     }
 
@@ -320,7 +320,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
 
         RuntimeRule = rule;
         NextRuntimeThreshold = nextRuntimeThreshold ?? (rule.StartingBaselineReading + rule.ThresholdInterval);
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
     }
 
@@ -334,7 +334,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
         {
             if (CalendarRule is null)
                 throw new InvalidOperationException("Calendar schedule requires a calendar recurrence rule before activation.");
-            NextDueAtUtc = Asset.EnsureUtc(nextDueAtUtc ?? StartAtUtc, nameof(nextDueAtUtc));
+            NextDueAtUtc = MaintenanceDomainHelpers.EnsureUtc(nextDueAtUtc ?? StartAtUtc, nameof(nextDueAtUtc));
         }
         else if (RuntimeRule is null)
         {
@@ -343,7 +343,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
 
         Status = MaintenanceScheduleStatus.Active;
         PausedAtUtc = null;
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
     }
 
@@ -355,7 +355,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
         if (Status != MaintenanceScheduleStatus.Active)
             throw new InvalidOperationException("Only active schedules can be paused.");
 
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Status = MaintenanceScheduleStatus.Paused;
         PausedAtUtc = now;
         UpdatedAtUtc = now;
@@ -373,14 +373,14 @@ public sealed class MaintenanceSchedule : ITenantEntity
 
         if (RecurrenceType == MaintenanceRecurrenceType.Calendar && nextDueAtUtc.HasValue)
         {
-            NextDueAtUtc = Asset.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc));
+            NextDueAtUtc = MaintenanceDomainHelpers.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc));
         }
 
         Status = MaintenanceScheduleStatus.Active;
         PausedAtUtc = null;
         ConsecutiveFailureCount = 0;
         LastFailureReason = null;
-        UpdatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        UpdatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Version++;
         return true;
     }
@@ -388,7 +388,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
     public bool Archive(DateTime utcNow)
     {
         if (Status == MaintenanceScheduleStatus.Archived) return false;
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         Status = MaintenanceScheduleStatus.Archived;
         NextDueAtUtc = null;
         ArchivedAtUtc = now;
@@ -399,10 +399,10 @@ public sealed class MaintenanceSchedule : ITenantEntity
 
     public void RecordGeneratedOccurrence(DateTime? nextDueAtUtc, long sequenceNumber, DateTime generatedAtUtc)
     {
-        var now = Asset.EnsureUtc(generatedAtUtc, nameof(generatedAtUtc));
+        var now = MaintenanceDomainHelpers.EnsureUtc(generatedAtUtc, nameof(generatedAtUtc));
         LastGeneratedAtUtc = now;
         LastOccurrenceSequence = Math.Max(LastOccurrenceSequence, sequenceNumber);
-        NextDueAtUtc = nextDueAtUtc.HasValue ? Asset.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc)) : null;
+        NextDueAtUtc = nextDueAtUtc.HasValue ? MaintenanceDomainHelpers.EnsureUtc(nextDueAtUtc.Value, nameof(nextDueAtUtc)) : null;
         ConsecutiveFailureCount = 0;
         LastFailureReason = null;
         LastFailureAtUtc = null;
@@ -417,7 +417,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
         if (epoch < RuntimeEpoch)
             throw new ArgumentOutOfRangeException(nameof(epoch), "Epoch cannot move backward.");
 
-        var now = Asset.EnsureUtc(generatedAtUtc, nameof(generatedAtUtc));
+        var now = MaintenanceDomainHelpers.EnsureUtc(generatedAtUtc, nameof(generatedAtUtc));
         RuntimeEpoch = epoch;
         NextRuntimeThreshold = decimal.Round(newThreshold, 4, MidpointRounding.AwayFromZero);
         LastGeneratedAtUtc = now;
@@ -436,7 +436,7 @@ public sealed class MaintenanceSchedule : ITenantEntity
         if (newEpoch <= RuntimeEpoch)
             throw new ArgumentOutOfRangeException(nameof(newEpoch), "New epoch must exceed current RuntimeEpoch.");
 
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         RuntimeEpoch = newEpoch;
         NextRuntimeThreshold = decimal.Round(newThreshold, 4, MidpointRounding.AwayFromZero);
         UpdatedAtUtc = now;
@@ -445,10 +445,10 @@ public sealed class MaintenanceSchedule : ITenantEntity
 
     public void RecordGenerationFailure(string reason, DateTime utcNow)
     {
-        var now = Asset.EnsureUtc(utcNow, nameof(utcNow));
+        var now = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow));
         ConsecutiveFailureCount++;
         LastFailureAtUtc = now;
-        LastFailureReason = Asset.NormalizeRequiredText(reason, MaxFailureReasonLength, nameof(reason));
+        LastFailureReason = MaintenanceDomainHelpers.NormalizeRequiredText(reason, MaxFailureReasonLength, nameof(reason));
         UpdatedAtUtc = now;
         Version++;
     }

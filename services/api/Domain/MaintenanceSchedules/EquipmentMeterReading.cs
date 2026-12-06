@@ -66,11 +66,11 @@ public sealed class EquipmentMeterReading : ITenantEntity
             RawValue = decimal.Round(rawValue, 4, MidpointRounding.AwayFromZero),
             CumulativeTotal = decimal.Round(cumulativeTotal, 4, MidpointRounding.AwayFromZero),
             Epoch = epoch,
-            IdempotencyKey = Asset.NormalizeOptionalText(idempotencyKey, MaxIdempotencyKeyLength, nameof(idempotencyKey)),
-            Notes = Asset.NormalizeOptionalText(notes, MaxNotesLength, nameof(notes)),
+            IdempotencyKey = MaintenanceDomainHelpers.NormalizeOptionalText(idempotencyKey, MaxIdempotencyKeyLength, nameof(idempotencyKey)),
+            Notes = MaintenanceDomainHelpers.NormalizeOptionalText(notes, MaxNotesLength, nameof(notes)),
             RecordedByUserId = recordedByUserId,
-            RecordedAtUtc = Asset.EnsureUtc(recordedAtUtc, nameof(recordedAtUtc)),
-            CreatedAtUtc = Asset.EnsureUtc(utcNow, nameof(utcNow))
+            RecordedAtUtc = MaintenanceDomainHelpers.EnsureUtc(recordedAtUtc, nameof(recordedAtUtc)),
+            CreatedAtUtc = MaintenanceDomainHelpers.EnsureUtc(utcNow, nameof(utcNow))
         };
     }
 }

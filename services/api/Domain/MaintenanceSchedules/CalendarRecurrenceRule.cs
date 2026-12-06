@@ -68,7 +68,7 @@ public sealed class CalendarRecurrenceRule
         if (maxCatchUpOccurrences < 1 || maxCatchUpOccurrences > MaxAllowedCatchUpOccurrences)
             throw new ArgumentOutOfRangeException(nameof(maxCatchUpOccurrences), $"MaxCatchUpOccurrences must be between 1 and {MaxAllowedCatchUpOccurrences}.");
 
-        var tz = Asset.NormalizeOptionalText(timeZoneId, MaxTimeZoneIdLength, nameof(timeZoneId)) ?? "UTC";
+        var tz = MaintenanceDomainHelpers.NormalizeOptionalText(timeZoneId, MaxTimeZoneIdLength, nameof(timeZoneId)) ?? "UTC";
         try
         {
             _ = TimeZoneInfo.FindSystemTimeZoneById(tz);
