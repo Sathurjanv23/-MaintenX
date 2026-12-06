@@ -47,6 +47,11 @@ public class MaintenXDbContext : DbContext
     public DbSet<User> Users => Set<User>();
 
     /// <summary>
+    /// Email ownership verification tokens database set.
+    /// </summary>
+    public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
+
+    /// <summary>
     /// User sessions database set.
     /// </summary>
     public DbSet<UserSession> UserSessions => Set<UserSession>();
