@@ -127,13 +127,13 @@ public sealed class AssetsHttpApiIntegrationTests : IAsyncLifetime
         var site = await siteRes.Content.ReadFromJsonAsync<SiteResponse>();
 
         var catRes = await _client.PostAsJsonAsync("/api/v1/asset-categories", new CreateAssetCategoryRequest("HVAC", "HVAC Systems"));
-        Assert.Equal(HttpStatusCode.Created, catRes.StatusCode);
+        Assert.True(catRes.StatusCode == HttpStatusCode.Created, $"Expected 201, got {(int)catRes.StatusCode}: {await catRes.Content.ReadAsStringAsync()}");
         var cat = await catRes.Content.ReadFromJsonAsync<AssetCategoryResponse>();
 
         // Create asset
         var createAssetRes = await _client.PostAsJsonAsync("/api/v1/assets", new CreateAssetRequest(
             cat!.Id, "chiller-100", "Rooftop Chiller", site!.Id, Manufacturer: "Trane"));
-        Assert.Equal(HttpStatusCode.Created, createAssetRes.StatusCode);
+        Assert.True(createAssetRes.StatusCode == HttpStatusCode.Created, $"Expected 201, got {(int)createAssetRes.StatusCode}: {await createAssetRes.Content.ReadAsStringAsync()}");
         var asset = await createAssetRes.Content.ReadFromJsonAsync<AssetResponse>();
         Assert.Equal("CHILLER-100", asset!.AssetTag);
 
