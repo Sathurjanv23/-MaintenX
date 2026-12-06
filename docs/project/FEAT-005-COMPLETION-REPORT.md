@@ -54,5 +54,5 @@
 ## 4. Safe Integration Plan & External Prerequisites
 
 - **Do NOT merge `PR #88` (`b892e51`) alone** — its historical migration issue is resolved by `PR #89` (`5eecfed`).
-- **Recommended Cumulative Option:** Retarget the final PR (`PR #97`, `docs/005-07-feat-005-final-acceptance` → `main`), verify 4/4 CI checks pass against `main`, and merge with **Create a merge commit** (which brings `b892e51`, `5eecfed`, `49a4745`, `442cdcb`, `a4c7b54`, `16f2569`, `cffeaa4`, `97578dc`, `076b332`, and `PR #97` into `main` atomically), then close superseded intermediate PRs `#88`–`#96`.
+- **Recommended Cumulative Option:** `PR #97` (`docs/005-07-feat-005-final-acceptance`) is retargeted directly to `main`; once 4/4 CI checks pass against `main`, merge with **Create a merge commit** (which brings `b892e51`, `5eecfed`, `49a4745`, `442cdcb`, `a4c7b54`, `16f2569`, `cffeaa4`, `97578dc`, `076b332`, `fcd6414`, and this final sync commit into `main` atomically), then close superseded intermediate PRs `#88`–`#96`.
 - **External Production Prerequisites:** Configure `EmailDelivery:Enabled=true` + `SmtpHost`/`SmtpPort`/`FromAddress` (otherwise deployed runtime fails closed with `503`), production JWT key ring secrets, `TrustedProxyOptions`, and `NEXT_PUBLIC_API_URL` / `INTERNAL_API_URL`.
