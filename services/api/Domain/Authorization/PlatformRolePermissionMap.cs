@@ -18,7 +18,8 @@ public static class PlatformRolePermissionMap
             PermissionCatalog.Platform.TenantsRead,
             PermissionCatalog.Platform.TenantsActivate,
             PermissionCatalog.Platform.TenantsSuspend,
-            PermissionCatalog.Platform.TenantsDeactivate
+            PermissionCatalog.Platform.TenantsDeactivate,
+            PermissionCatalog.Platform.GrantsRevoke
         };
 
         foreach (var perm in adminPermissions)

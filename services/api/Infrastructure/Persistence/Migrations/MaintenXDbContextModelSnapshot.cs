@@ -126,7 +126,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("security_audit_events", "platform", t =>
                         {
-                            t.HasCheckConstraint("ck_security_audit_events_event_type", "event_type IN ('UserRegistered', 'LoginSuccess', 'LoginFailed', 'AccountLockedOut', 'TokenRefreshed', 'TokenReplayDetected', 'SessionRevoked', 'PasswordChanged', 'SecurityStampRotated', 'UserSuspended', 'UserReactivated', 'UserDeactivated', 'PlatformAdministratorBootstrapped')");
+                            t.HasCheckConstraint("ck_security_audit_events_event_type", "event_type IN ('UserRegistered', 'LoginSuccess', 'LoginFailed', 'AccountLockedOut', 'TokenRefreshed', 'TokenReplayDetected', 'SessionRevoked', 'PasswordChanged', 'SecurityStampRotated', 'UserSuspended', 'UserReactivated', 'UserDeactivated', 'PlatformAdministratorBootstrapped', 'PlatformAdministratorRevoked')");
                         });
                 });
 
@@ -460,6 +460,105 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant_audit_events", "platform");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.Tenants.TenantInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at_utc");
+
+                    b.Property<Guid?>("AcceptedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_by_user_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("InvitedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invited_by_user_id");
+
+                    b.Property<string>("InvitedRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("invited_role");
+
+                    b.Property<string>("InviteeEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("invitee_email");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenant_invitations");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tenant_invitations_token_hash");
+
+                    b.HasIndex("TenantId", "InviteeEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tenant_invitations_tenant_email_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.ToTable("tenant_invitations", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_invitations_id_non_empty", "id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_tenant_invitations_invited_by_non_empty", "invited_by_user_id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_tenant_invitations_invited_role", "invited_role IN ('Administrator', 'Member')");
+
+                            t.HasCheckConstraint("ck_tenant_invitations_status", "status IN ('Pending', 'Accepted', 'Revoked', 'Expired')");
+
+                            t.HasCheckConstraint("ck_tenant_invitations_tenant_id_non_empty", "tenant_id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_tenant_invitations_version_positive", "version >= 1");
+                        });
+                });
+
             modelBuilder.Entity("MaintenX.Api.Domain.Tenants.TenantMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -556,6 +655,16 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_platform_role_grants_users_user_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Tenants.TenantInvitation", b =>
+                {
+                    b.HasOne("MaintenX.Api.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenant_invitations_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("MaintenX.Api.Domain.Tenants.TenantMembership", b =>

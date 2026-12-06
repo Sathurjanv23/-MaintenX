@@ -157,8 +157,8 @@ public sealed class TenantResolutionService : ITenantResolutionService
 
         if (currentMembership is null)
         {
-            // Non-members and historically revoked members have no visibility into tenant existence or status.
-            // Return the exact same generic 404 response as a nonexistent tenant.
+            // Non-members and historically revoked members (including platform admins without membership)
+            // cannot establish a tenant-scoped membership context. Return generic 404 anti-enumeration.
             _logger.LogWarning(
                 "Tenant resolution denied (anti-enumeration 404): user {UserId} has no non-revoked membership in tenant {TenantId}.",
                 userId, tenant.Id);

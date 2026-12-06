@@ -13,9 +13,9 @@ public class PermissionCatalogAndRoleMapTests
     [Fact]
     public void PermissionCatalog_ContainsExpectedPlatformAndTenantCounts_WithUniqueCanonicalIds()
     {
-        Assert.Equal(4, PermissionCatalog.PlatformPermissions.Count);
+        Assert.Equal(5, PermissionCatalog.PlatformPermissions.Count);
         Assert.Equal(10, PermissionCatalog.TenantPermissions.Count);
-        Assert.Equal(14, PermissionCatalog.All.Count);
+        Assert.Equal(15, PermissionCatalog.All.Count);
 
         var distinctKeys = PermissionCatalog.All.Select(d => d.Key).Distinct().ToList();
         Assert.Equal(PermissionCatalog.All.Count, distinctKeys.Count);
@@ -31,6 +31,7 @@ public class PermissionCatalogAndRoleMapTests
     [InlineData("platform.tenants.activate")]
     [InlineData("platform.tenants.suspend")]
     [InlineData("platform.tenants.deactivate")]
+    [InlineData("platform.grants.revoke")]
     public void PermissionCatalog_ApprovedPlatformPermissions_AreRegisteredWithPlatformScope(string rawKey)
     {
         Assert.True(PermissionCatalog.IsRegistered(rawKey));
