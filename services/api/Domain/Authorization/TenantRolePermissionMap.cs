@@ -34,7 +34,14 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.FacilitiesRead,
             PermissionCatalog.Tenant.FacilitiesManage,
             PermissionCatalog.Tenant.AssetsRead,
-            PermissionCatalog.Tenant.AssetsManage
+            PermissionCatalog.Tenant.AssetsManage,
+            PermissionCatalog.Tenant.WorkOrdersRead,
+            PermissionCatalog.Tenant.WorkOrdersCreate,
+            PermissionCatalog.Tenant.WorkOrdersAssign,
+            PermissionCatalog.Tenant.WorkOrdersManage,
+            PermissionCatalog.Tenant.WorkOrdersComplete,
+            PermissionCatalog.Tenant.WorkOrdersVerify,
+            PermissionCatalog.Tenant.SitesAssignmentsManage
         };
 
         var administratorPermissions = new[]
@@ -50,14 +57,24 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.FacilitiesRead,
             PermissionCatalog.Tenant.FacilitiesManage,
             PermissionCatalog.Tenant.AssetsRead,
-            PermissionCatalog.Tenant.AssetsManage
+            PermissionCatalog.Tenant.AssetsManage,
+            PermissionCatalog.Tenant.WorkOrdersRead,
+            PermissionCatalog.Tenant.WorkOrdersCreate,
+            PermissionCatalog.Tenant.WorkOrdersAssign,
+            PermissionCatalog.Tenant.WorkOrdersManage,
+            PermissionCatalog.Tenant.WorkOrdersComplete,
+            PermissionCatalog.Tenant.WorkOrdersVerify,
+            PermissionCatalog.Tenant.SitesAssignmentsManage
         };
 
         var memberPermissions = new[]
         {
             PermissionCatalog.Tenant.MetadataRead,
             PermissionCatalog.Tenant.FacilitiesRead,
-            PermissionCatalog.Tenant.AssetsRead
+            PermissionCatalog.Tenant.AssetsRead,
+            PermissionCatalog.Tenant.WorkOrdersRead,
+            PermissionCatalog.Tenant.WorkOrdersCreate,
+            PermissionCatalog.Tenant.WorkOrdersComplete
         };
 
         var map = new Dictionary<TenantMembershipRole, FrozenSet<PermissionKey>>
