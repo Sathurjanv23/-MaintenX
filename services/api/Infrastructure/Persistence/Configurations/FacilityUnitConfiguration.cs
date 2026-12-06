@@ -40,6 +40,9 @@ public sealed class FacilityUnitConfiguration : IEntityTypeConfiguration<Facilit
         builder.HasIndex(u => new { u.TenantId, u.FloorId, u.Status })
             .HasDatabaseName("ix_facility_units_tenant_id_floor_id_status");
 
+        builder.HasIndex(u => new { u.TenantId, u.SiteId, u.BuildingId, u.FloorId })
+            .HasDatabaseName("ix_facility_units_tenant_id_site_id_building_id_floor_id");
+
         builder.HasOne<Floor>()
             .WithMany()
             .HasForeignKey(u => new { u.TenantId, u.SiteId, u.BuildingId, u.FloorId })

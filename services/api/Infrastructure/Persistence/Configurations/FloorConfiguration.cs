@@ -43,6 +43,9 @@ public sealed class FloorConfiguration : IEntityTypeConfiguration<Floor>
             .IsUnique()
             .HasDatabaseName("ix_floors_tenant_id_building_id_floor_number");
 
+        builder.HasIndex(f => new { f.TenantId, f.SiteId, f.BuildingId })
+            .HasDatabaseName("ix_floors_tenant_id_site_id_building_id");
+
         builder.HasOne<Building>()
             .WithMany()
             .HasForeignKey(f => new { f.TenantId, f.SiteId, f.BuildingId })
