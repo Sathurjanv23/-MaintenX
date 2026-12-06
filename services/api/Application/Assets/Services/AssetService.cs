@@ -168,7 +168,7 @@ public sealed class AssetService : IAssetService
             var category = AssetCategory.Create(auth.TenantId, normalizedCode, request.Name, request.Description, now);
             _dbContext.AssetCategories.Add(category);
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                auth.TenantId, auth.ActorUserId, "AssetCategoryCreated", null, AssetCategoryStatus.Active.ToString(),
+                auth.TenantId, auth.ActorUserId, "AssetCategoryCreated", "None", AssetCategoryStatus.Active.ToString(),
                 $"Created asset category {category.Id} ({category.Code})", now));
 
             await _dbContext.SaveChangesAsync(ct);
@@ -389,7 +389,7 @@ public sealed class AssetService : IAssetService
                 asset.SiteId, asset.BuildingId, asset.FloorId, asset.FacilityUnitId,
                 "Asset created", now, asset.Version, correlationId));
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                auth.TenantId, auth.ActorUserId, "AssetCreated", null, asset.Status.ToString(),
+                auth.TenantId, auth.ActorUserId, "AssetCreated", "None", asset.Status.ToString(),
                 $"Created asset {asset.Id} ({asset.AssetTag})", now));
 
             await _dbContext.SaveChangesAsync(ct);
