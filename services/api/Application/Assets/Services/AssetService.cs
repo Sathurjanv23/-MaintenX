@@ -8,6 +8,7 @@ using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.WorkOrders;
 using MaintenX.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -418,6 +419,11 @@ public sealed class AssetService : IAssetService
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.AssetId == assetId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return AssetOperationResult<AssetResponse>.Conflict("Cannot archive an asset that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             if (asset.CategoryId != request.CategoryId)
             {
                 var catCheck = await ValidateActiveCategoryAsync<AssetResponse>(auth.TenantId, request.CategoryId, ct);
@@ -467,6 +473,11 @@ public sealed class AssetService : IAssetService
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.AssetId == assetId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return AssetOperationResult<AssetResponse>.Conflict("Cannot archive an asset that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             var previousStatus = asset.Status;
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             if (!asset.ChangeStatus(request.TargetStatus, now))
@@ -505,6 +516,11 @@ public sealed class AssetService : IAssetService
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.AssetId == assetId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return AssetOperationResult<AssetResponse>.Conflict("Cannot archive an asset that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
 
             var locCheck = await ValidateActiveLocationAsync<AssetResponse>(
                 auth.TenantId, request.SiteId, request.BuildingId, request.FloorId, request.FacilityUnitId, ct);
@@ -553,6 +569,11 @@ public sealed class AssetService : IAssetService
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
 
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.AssetId == assetId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return AssetOperationResult<AssetResponse>.Conflict("Cannot archive an asset that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
+
             var prevStatus = asset.Status;
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             asset.Archive(now);
@@ -587,6 +608,11 @@ public sealed class AssetService : IAssetService
             if (asset is null) return AssetOperationResult<AssetResponse>.NotFound("Asset was not found.");
             if (asset.Version != request.ExpectedVersion)
                 return AssetOperationResult<AssetResponse>.Conflict("Asset was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var hasActiveWorkOrders = await _dbContext.WorkOrders.AsNoTracking()
+                .AnyAsync(w => w.TenantId == auth.TenantId && w.AssetId == assetId && w.Status != WorkOrderStatus.Closed && w.Status != WorkOrderStatus.Cancelled, ct);
+            if (hasActiveWorkOrders)
+                return AssetOperationResult<AssetResponse>.Conflict("Cannot archive an asset that still has active work orders.", "ACTIVE_WORK_ORDERS_EXIST");
 
             var catCheck = await ValidateActiveCategoryAsync<AssetResponse>(auth.TenantId, asset.CategoryId, ct);
             if (catCheck is not null) return catCheck;

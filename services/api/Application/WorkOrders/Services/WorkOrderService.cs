@@ -1,0 +1,669 @@
+namespace MaintenX.Api.Application.WorkOrders.Services;
+
+using System.Data;
+using MaintenX.Api.Application.Authorization.Services;
+using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Application.WorkOrders.Contracts;
+using MaintenX.Api.Domain.Assets;
+using MaintenX.Api.Domain.Auth;
+using MaintenX.Api.Domain.Authorization;
+using MaintenX.Api.Domain.Facilities;
+using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.WorkOrders;
+using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+public sealed class WorkOrderService : IWorkOrderService
+{
+    private readonly MaintenXDbContext _dbContext;
+    private readonly ITenantPermissionEvaluator _permissionEvaluator;
+    private readonly ISiteAccessEvaluator _siteAccessEvaluator;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<WorkOrderService> _logger;
+
+    public WorkOrderService(
+        MaintenXDbContext dbContext,
+        ITenantPermissionEvaluator permissionEvaluator,
+        ISiteAccessEvaluator siteAccessEvaluator,
+        TimeProvider timeProvider,
+        ILogger<WorkOrderService> logger)
+    {
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
+        _siteAccessEvaluator = siteAccessEvaluator ?? throw new ArgumentNullException(nameof(siteAccessEvaluator));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    private sealed record AuthContext(Guid TenantId, Guid UserId, Guid MembershipId, TenantMembershipRole Role);
+
+    private async Task<(bool Allowed, AuthContext? Context, WorkOrderOperationResult<T>? Error)> AuthorizeAsync<T>(
+        PermissionKey permission,
+        CancellationToken ct)
+    {
+        var eval = await _permissionEvaluator.EvaluateAsync(permission, cancellationToken: ct);
+        if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
+        {
+            return (false, null, WorkOrderOperationResult<T>.Forbidden(
+                eval.DenialReason ?? "You do not have permission to perform this work-order operation."));
+        }
+
+        return (true, new AuthContext(eval.TenantId.Value, eval.UserId.Value, eval.MembershipId.Value, eval.TenantRole.Value), null);
+    }
+
+    private async Task AcquireTenantLockAsync(Guid tenantId, CancellationToken ct)
+    {
+        var lockKey = BitConverter.ToInt64(tenantId.ToByteArray(), 0) ^ 0x5A4B3C2D1E0FL;
+        await _dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey});", ct);
+    }
+
+    private async Task<WorkOrderOperationResult<T>> ExecuteMutationAsync<T>(
+        Guid tenantId,
+        Func<Task<WorkOrderOperationResult<T>>> action,
+        CancellationToken ct)
+    {
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            try
+            {
+                await AcquireTenantLockAsync(tenantId, ct);
+                var result = await action();
+                if (!result.IsSuccess)
+                {
+                    await tx.RollbackAsync(ct);
+                    return result;
+                }
+
+                await tx.CommitAsync(ct);
+                return result;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await tx.RollbackAsync(ct);
+                return WorkOrderOperationResult<T>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                await tx.RollbackAsync(ct);
+                return WorkOrderOperationResult<T>.Validation(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogWarning(ex, "Database constraint violation during work order mutation for tenant {TenantId}", tenantId);
+                return WorkOrderOperationResult<T>.Conflict("Operation violated a database uniqueness or referential constraint.", "CONSTRAINT_CONFLICT");
+            }
+        });
+    }
+
+    private static (int Page, int PageSize) NormalizePaging(int page, int pageSize) =>
+        (page < 1 ? 1 : page, pageSize < 1 ? 25 : Math.Min(pageSize, 100));
+
+    public async Task<WorkOrderOperationResult<PagedResult<WorkOrderResponse>>> ListWorkOrdersAsync(
+        WorkOrderQueryParameters query,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<PagedResult<WorkOrderResponse>>(PermissionCatalog.Tenant.WorkOrdersRead, ct);
+        if (!allowed) return err!;
+
+        var authorizedSites = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, ct);
+        var (page, pageSize) = NormalizePaging(query.Page, query.PageSize);
+
+        var q = _dbContext.WorkOrders.AsNoTracking().Where(w => w.TenantId == ctx.TenantId);
+        if (authorizedSites is not null)
+        {
+            if (authorizedSites.Count == 0)
+            {
+                return WorkOrderOperationResult<PagedResult<WorkOrderResponse>>.Ok(
+                    new PagedResult<WorkOrderResponse>(Array.Empty<WorkOrderResponse>(), page, pageSize, 0));
+            }
+            q = q.Where(w => authorizedSites.Contains(w.SiteId));
+        }
+
+        if (query.Status.HasValue) q = q.Where(w => w.Status == query.Status.Value);
+        if (query.Priority.HasValue) q = q.Where(w => w.Priority == query.Priority.Value);
+        if (query.Category.HasValue) q = q.Where(w => w.Category == query.Category.Value);
+        if (query.SiteId.HasValue) q = q.Where(w => w.SiteId == query.SiteId.Value);
+        if (query.AssetId.HasValue) q = q.Where(w => w.AssetId == query.AssetId.Value);
+        if (query.AssignedToUserId.HasValue) q = q.Where(w => w.AssignedToUserId == query.AssignedToUserId.Value);
+        if (query.RequesterUserId.HasValue) q = q.Where(w => w.RequesterUserId == query.RequesterUserId.Value);
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLowerInvariant();
+            q = q.Where(w => w.Title.ToLower().Contains(term) || w.ReferenceNumber.ToLower().Contains(term));
+        }
+
+        q = (query.SortBy?.ToLowerInvariant(), query.SortDescending) switch
+        {
+            ("priority", true) => q.OrderByDescending(w => w.Priority).ThenByDescending(w => w.ReportedAtUtc),
+            ("priority", false) => q.OrderBy(w => w.Priority).ThenByDescending(w => w.ReportedAtUtc),
+            ("reference", true) => q.OrderByDescending(w => w.ReferenceNumber),
+            ("reference", false) => q.OrderBy(w => w.ReferenceNumber),
+            (_, false) => q.OrderBy(w => w.ReportedAtUtc).ThenBy(w => w.Id),
+            _ => q.OrderByDescending(w => w.ReportedAtUtc).ThenBy(w => w.Id)
+        };
+
+        var total = await q.CountAsync(ct);
+        var items = await q.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var mapped = await MapWorkOrdersAsync(ctx.TenantId, items, ct);
+        return WorkOrderOperationResult<PagedResult<WorkOrderResponse>>.Ok(new PagedResult<WorkOrderResponse>(mapped, page, pageSize, total));
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> GetWorkOrderAsync(Guid workOrderId, CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersRead, ct);
+        if (!allowed) return err!;
+
+        var wo = await _dbContext.WorkOrders.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.TenantId == ctx!.TenantId && w.Id == workOrderId, ct);
+        if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+
+        if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+        {
+            return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+        }
+
+        var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+        return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> CreateWorkOrderAsync(
+        CreateWorkOrderRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersCreate, ct);
+        if (!allowed) return err!;
+
+        if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, request.SiteId, ct))
+        {
+            return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("You do not have site access to create work orders at this site.", "SITE_ACCESS_DENIED");
+        }
+
+        return await ExecuteMutationAsync(ctx.TenantId, async () =>
+        {
+            if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+            {
+                var normKey = request.IdempotencyKey.Trim();
+                var existing = await _dbContext.WorkOrders.AsNoTracking()
+                    .FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.IdempotencyKey == normKey, ct);
+                if (existing is not null)
+                {
+                    var replay = await MapWorkOrdersAsync(ctx.TenantId, new[] { existing }, ct);
+                    return WorkOrderOperationResult<WorkOrderResponse>.Ok(replay[0]);
+                }
+            }
+
+            var locErr = await ValidateActiveLocationAsync<WorkOrderResponse>(
+                ctx.TenantId, request.SiteId, request.BuildingId, request.FloorId, request.FacilityUnitId, ct);
+            if (locErr is not null) return locErr;
+
+            if (request.AssetId.HasValue)
+            {
+                var asset = await _dbContext.Assets.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.TenantId == ctx.TenantId && a.Id == request.AssetId.Value, ct);
+                if (asset is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Asset was not found.", "ASSET_NOT_FOUND");
+                if (asset.Status is AssetStatus.Archived or AssetStatus.Retired)
+                    return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Cannot create a work order for an archived or retired asset.", "ASSET_INELIGIBLE");
+                if (asset.SiteId != request.SiteId)
+                    return WorkOrderOperationResult<WorkOrderResponse>.Validation("Asset does not belong to the specified site.");
+            }
+
+            var count = await _dbContext.WorkOrders.AsNoTracking().CountAsync(w => w.TenantId == ctx.TenantId, ct);
+            var refNum = $"WO-{(count + 1):D6}";
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+            var wo = WorkOrder.Create(
+                ctx.TenantId, refNum, request.Title, request.Description,
+                request.Category, request.Priority, ctx.UserId,
+                request.SiteId, request.BuildingId, request.FloorId, request.FacilityUnitId, request.AssetId,
+                request.ScheduledStartAtUtc, request.ScheduledDueAtUtc, request.IdempotencyKey, now);
+
+            _dbContext.WorkOrders.Add(wo);
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Created,
+                null, wo.Status, null, null, "Work order reported", now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderCreated", "None", wo.Status.ToString(),
+                $"Created work order {wo.ReferenceNumber} ({wo.Id})", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> UpdateWorkOrderAsync(
+        Guid workOrderId,
+        UpdateWorkOrderRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersManage, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (!wo.UpdateMetadata(request.Title, request.Description, request.Category, request.ScheduledStartAtUtc, request.ScheduledDueAtUtc, now))
+            {
+                var unchanged = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+                return WorkOrderOperationResult<WorkOrderResponse>.Ok(unchanged[0]);
+            }
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.MetadataUpdated,
+                wo.Status, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, "Metadata updated", now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderUpdated", wo.Status.ToString(), wo.Status.ToString(),
+                $"Updated work order {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> TriageWorkOrderAsync(
+        Guid workOrderId,
+        TriageWorkOrderRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersManage, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (!wo.Triage(request.Priority, request.ScheduledDueAtUtc, now))
+            {
+                var unchanged = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+                return WorkOrderOperationResult<WorkOrderResponse>.Ok(unchanged[0]);
+            }
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Triaged,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, $"Triaged priority {wo.Priority}", now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderTriaged", prevStatus.ToString(), wo.Status.ToString(),
+                $"Triaged work order {wo.ReferenceNumber} priority={wo.Priority} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> AssignWorkOrderAsync(
+        Guid workOrderId,
+        AssignWorkOrderRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersAssign, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var membership = await _dbContext.TenantMemberships.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.TenantId == ctx.TenantId && m.UserId == request.AssigneeUserId && m.Status == TenantMembershipStatus.Active, ct);
+            if (membership is null)
+                return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Active assignee membership was not found in this tenant.", "ASSIGNEE_NOT_FOUND");
+
+            var userActive = await _dbContext.Users.AsNoTracking()
+                .AnyAsync(u => u.Id == request.AssigneeUserId && u.Status == UserStatus.Active, ct);
+            if (!userActive)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Assignee user account is not active.", "ASSIGNEE_INACTIVE");
+
+            if (!TenantRolePermissionMap.HasPermission(membership.Role, PermissionCatalog.Tenant.WorkOrdersComplete))
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Assignee role lacks work-order completion permission.", "ASSIGNEE_UNAUTHORIZED");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, membership.Id, membership.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Assignee does not have site access for this work order.", "ASSIGNEE_SITE_ACCESS_DENIED");
+
+            var prevStatus = wo.Status;
+            var prevAssignee = wo.AssignedToUserId;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            if (!wo.Assign(request.AssigneeUserId, now))
+            {
+                var unchanged = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+                return WorkOrderOperationResult<WorkOrderResponse>.Ok(unchanged[0]);
+            }
+
+            var action = prevAssignee.HasValue ? WorkOrderAction.Reassigned : WorkOrderAction.Assigned;
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, action,
+                prevStatus, wo.Status, prevAssignee, wo.AssignedToUserId, request.Reason, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, action.ToString(), prevStatus.ToString(), wo.Status.ToString(),
+                $"{action} work order {wo.ReferenceNumber} to {wo.AssignedToUserId} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public Task<WorkOrderOperationResult<WorkOrderResponse>> StartWorkAsync(
+        Guid workOrderId,
+        WorkOrderActionVersionRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default) =>
+        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.Started, "WorkStarted",
+            (wo, actorId, now) => { wo.StartWork(actorId, now); return null; }, correlationId, ct);
+
+    public Task<WorkOrderOperationResult<WorkOrderResponse>> PutOnHoldAsync(
+        Guid workOrderId,
+        WorkOrderReasonRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default) =>
+        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.Held, "WorkOrderHeld",
+            (wo, _, now) => { wo.PutOnHold(request.Reason, now); return request.Reason; }, correlationId, ct, requireManage: true);
+
+    public Task<WorkOrderOperationResult<WorkOrderResponse>> ResumeWorkAsync(
+        Guid workOrderId,
+        WorkOrderActionVersionRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default) =>
+        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.Resumed, "WorkOrderResumed",
+            (wo, _, now) => { wo.ResumeWork(now); return null; }, correlationId, ct);
+
+    public Task<WorkOrderOperationResult<WorkOrderResponse>> SubmitResolutionAsync(
+        Guid workOrderId,
+        SubmitWorkOrderResolutionRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default) =>
+        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.ResolutionSubmitted, "WorkOrderResolutionSubmitted",
+            (wo, _, now) =>
+            {
+                wo.SubmitResolution(request.ResolutionSummary, request.LaborMinutes, request.LaborCost, request.PartsCost, now);
+                return request.ResolutionSummary;
+            }, correlationId, ct);
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> VerifyAndCloseAsync(
+        Guid workOrderId,
+        VerifyWorkOrderRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersVerify, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            wo.VerifyAndClose(ctx.UserId, request.VerificationNotes, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.VerifiedAndClosed,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, request.VerificationNotes, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderVerifiedAndClosed", prevStatus.ToString(), wo.Status.ToString(),
+                $"Verified and closed work order {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> ReopenWorkOrderAsync(
+        Guid workOrderId,
+        WorkOrderReasonRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersManage, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            wo.Reopen(request.Reason, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Reopened,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, request.Reason, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderReopened", prevStatus.ToString(), wo.Status.ToString(),
+                $"Reopened work order {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> CancelWorkOrderAsync(
+        Guid workOrderId,
+        WorkOrderReasonRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersManage, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            wo.Cancel(request.Reason, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Cancelled,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, request.Reason, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderCancelled", prevStatus.ToString(), wo.Status.ToString(),
+                $"Cancelled work order {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<PagedResult<WorkOrderHistoryResponse>>> ListWorkOrderHistoryAsync(
+        Guid workOrderId,
+        int page = 1,
+        int pageSize = 25,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<PagedResult<WorkOrderHistoryResponse>>(PermissionCatalog.Tenant.WorkOrdersRead, ct);
+        if (!allowed) return err!;
+
+        var wo = await _dbContext.WorkOrders.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.TenantId == ctx!.TenantId && w.Id == workOrderId, ct);
+        if (wo is null) return WorkOrderOperationResult<PagedResult<WorkOrderHistoryResponse>>.NotFound("Work order was not found.");
+
+        if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+        {
+            return WorkOrderOperationResult<PagedResult<WorkOrderHistoryResponse>>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+        }
+
+        var (normPage, normSize) = NormalizePaging(page, pageSize);
+        var q = _dbContext.WorkOrderHistories.AsNoTracking()
+            .Where(h => h.TenantId == ctx.TenantId && h.WorkOrderId == workOrderId)
+            .OrderByDescending(h => h.OccurredAtUtc)
+            .ThenByDescending(h => h.ResultingVersion);
+
+        var total = await q.CountAsync(ct);
+        var items = await q.Skip((normPage - 1) * normSize).Take(normSize)
+            .Select(h => new WorkOrderHistoryResponse(
+                h.Id, h.TenantId, h.WorkOrderId, h.ActorUserId, h.Action.ToString(),
+                h.PreviousStatus.HasValue ? h.PreviousStatus.Value.ToString() : null,
+                h.ResultingStatus.ToString(),
+                h.PreviousAssigneeUserId, h.ResultingAssigneeUserId,
+                h.Reason, h.OccurredAtUtc, h.ResultingVersion, h.CorrelationId))
+            .ToListAsync(ct);
+
+        return WorkOrderOperationResult<PagedResult<WorkOrderHistoryResponse>>.Ok(
+            new PagedResult<WorkOrderHistoryResponse>(items, normPage, normSize, total));
+    }
+
+    private async Task<WorkOrderOperationResult<WorkOrderResponse>> ExecuteTechnicianActionAsync(
+        Guid workOrderId,
+        long expectedVersion,
+        WorkOrderAction action,
+        string auditAction,
+        Func<WorkOrder, Guid, DateTime, string?> mutate,
+        string? correlationId,
+        CancellationToken ct,
+        bool requireManage = false)
+    {
+        var perm = requireManage ? PermissionCatalog.Tenant.WorkOrdersManage : PermissionCatalog.Tenant.WorkOrdersComplete;
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(perm, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != expectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+            var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
+            if (!isManager && wo.AssignedToUserId != ctx.UserId)
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var reason = mutate(wo, ctx.UserId, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, action,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, reason, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, auditAction, prevStatus.ToString(), wo.Status.ToString(),
+                $"{auditAction} on {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    private async Task<WorkOrderOperationResult<T>?> ValidateActiveLocationAsync<T>(
+        Guid tenantId,
+        Guid siteId,
+        Guid? buildingId,
+        Guid? floorId,
+        Guid? facilityUnitId,
+        CancellationToken ct)
+    {
+        Asset.ValidateLocationHierarchy(siteId, buildingId, floorId, facilityUnitId);
+
+        var site = await _dbContext.Sites.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == siteId, ct);
+        if (site is null) return WorkOrderOperationResult<T>.NotFound("Site was not found.", "SITE_NOT_FOUND");
+        if (site.Status != FacilityLifecycleStatus.Active)
+            return WorkOrderOperationResult<T>.Conflict("Cannot create a work order for an archived site.", "LOCATION_ARCHIVED");
+
+        if (buildingId.HasValue)
+        {
+            var bld = await _dbContext.Buildings.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == buildingId.Value && b.SiteId == siteId, ct);
+            if (bld is null) return WorkOrderOperationResult<T>.NotFound("Building was not found in the specified site.", "BUILDING_NOT_FOUND");
+            if (bld.Status != FacilityLifecycleStatus.Active)
+                return WorkOrderOperationResult<T>.Conflict("Cannot create a work order for an archived building.", "LOCATION_ARCHIVED");
+        }
+
+        if (floorId.HasValue)
+        {
+            var flr = await _dbContext.Floors.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.TenantId == tenantId && f.Id == floorId.Value && f.BuildingId == buildingId!.Value && f.SiteId == siteId, ct);
+            if (flr is null) return WorkOrderOperationResult<T>.NotFound("Floor was not found in the specified building.", "FLOOR_NOT_FOUND");
+            if (flr.Status != FacilityLifecycleStatus.Active)
+                return WorkOrderOperationResult<T>.Conflict("Cannot create a work order for an archived floor.", "LOCATION_ARCHIVED");
+        }
+
+        if (facilityUnitId.HasValue)
+        {
+            var unit = await _dbContext.FacilityUnits.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Id == facilityUnitId.Value && u.FloorId == floorId!.Value && u.BuildingId == buildingId!.Value && u.SiteId == siteId, ct);
+            if (unit is null) return WorkOrderOperationResult<T>.NotFound("Facility unit was not found on the specified floor.", "UNIT_NOT_FOUND");
+            if (unit.Status != FacilityLifecycleStatus.Active)
+                return WorkOrderOperationResult<T>.Conflict("Cannot create a work order for an archived facility unit.", "LOCATION_ARCHIVED");
+        }
+
+        return null;
+    }
+
+    private async Task<List<WorkOrderResponse>> MapWorkOrdersAsync(
+        Guid tenantId,
+        IReadOnlyList<WorkOrder> workOrders,
+        CancellationToken ct)
+    {
+        if (workOrders.Count == 0) return new List<WorkOrderResponse>();
+
+        var siteIds = workOrders.Select(w => w.SiteId).Distinct().ToList();
+        var assetIds = workOrders.Where(w => w.AssetId.HasValue).Select(w => w.AssetId!.Value).Distinct().ToList();
+
+        var sites = await _dbContext.Sites.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && siteIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, ct);
+        var assets = assetIds.Count == 0 ? new Dictionary<Guid, Asset>() :
+            await _dbContext.Assets.AsNoTracking()
+                .Where(a => a.TenantId == tenantId && assetIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id, ct);
+
+        return workOrders.Select(w =>
+        {
+            sites.TryGetValue(w.SiteId, out var site);
+            Asset? asset = w.AssetId.HasValue && assets.TryGetValue(w.AssetId.Value, out var aVal) ? aVal : null;
+            return new WorkOrderResponse(
+                w.Id, w.TenantId, w.ReferenceNumber, w.Title, w.Description,
+                w.Category.ToString(), w.Priority.ToString(), w.Status.ToString(),
+                w.RequesterUserId, w.AssignedToUserId,
+                w.SiteId, site?.Code ?? string.Empty, site?.Name ?? string.Empty,
+                w.BuildingId, w.FloorId, w.FacilityUnitId,
+                w.AssetId, asset?.AssetTag, asset?.Name,
+                w.ReportedAtUtc, w.TriagedAtUtc, w.AssignedAtUtc,
+                w.ScheduledStartAtUtc, w.ScheduledDueAtUtc, w.ActualStartedAtUtc,
+                w.CompletedAtUtc, w.VerifiedAtUtc, w.VerifiedByUserId, w.ClosedAtUtc, w.CancelledAtUtc,
+                w.ResolutionSummary, w.VerificationNotes, w.CancellationReason, w.HoldReason, w.ReopenReason,
+                w.LaborMinutes, w.LaborCost, w.PartsCost,
+                w.CreatedAtUtc, w.UpdatedAtUtc, w.Version);
+        }).ToList();
+    }
+}
