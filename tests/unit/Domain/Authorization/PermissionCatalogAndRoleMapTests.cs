@@ -14,8 +14,8 @@ public class PermissionCatalogAndRoleMapTests
     public void PermissionCatalog_ContainsExpectedPlatformAndTenantCounts_WithUniqueCanonicalIds()
     {
         Assert.Equal(5, PermissionCatalog.PlatformPermissions.Count);
-        Assert.Equal(12, PermissionCatalog.TenantPermissions.Count);
-        Assert.Equal(17, PermissionCatalog.All.Count);
+        Assert.Equal(14, PermissionCatalog.TenantPermissions.Count);
+        Assert.Equal(19, PermissionCatalog.All.Count);
 
         var distinctKeys = PermissionCatalog.All.Select(d => d.Key).Distinct().ToList();
         Assert.Equal(PermissionCatalog.All.Count, distinctKeys.Count);
@@ -116,7 +116,7 @@ public class PermissionCatalogAndRoleMapTests
     {
         var ownerPerms = TenantRolePermissionMap.GetPermissions(TenantMembershipRole.Owner);
 
-        Assert.Equal(12, ownerPerms.Count);
+        Assert.Equal(14, ownerPerms.Count);
         Assert.All(PermissionCatalog.TenantPermissions, def => Assert.Contains(def.Key, ownerPerms));
         Assert.All(PermissionCatalog.PlatformPermissions, def => Assert.DoesNotContain(def.Key, ownerPerms));
     }
@@ -126,7 +126,7 @@ public class PermissionCatalogAndRoleMapTests
     {
         var adminPerms = TenantRolePermissionMap.GetPermissions(TenantMembershipRole.Administrator);
 
-        Assert.Equal(10, adminPerms.Count);
+        Assert.Equal(12, adminPerms.Count);
         Assert.True(TenantRolePermissionMap.HasPermission(TenantMembershipRole.Administrator, PermissionCatalog.Tenant.MetadataRead));
         Assert.True(TenantRolePermissionMap.HasPermission(TenantMembershipRole.Administrator, PermissionCatalog.Tenant.SettingsUpdate));
         Assert.True(TenantRolePermissionMap.HasPermission(TenantMembershipRole.Administrator, PermissionCatalog.Tenant.MembersRead));
@@ -146,9 +146,10 @@ public class PermissionCatalogAndRoleMapTests
     {
         var memberPerms = TenantRolePermissionMap.GetPermissions(TenantMembershipRole.Member);
 
-        Assert.Equal(2, memberPerms.Count);
+        Assert.Equal(3, memberPerms.Count);
         Assert.Contains(PermissionCatalog.Tenant.MetadataRead, memberPerms);
         Assert.Contains(PermissionCatalog.Tenant.FacilitiesRead, memberPerms);
+        Assert.Contains(PermissionCatalog.Tenant.AssetsRead, memberPerms);
 
         Assert.False(TenantRolePermissionMap.HasPermission(TenantMembershipRole.Member, PermissionCatalog.Tenant.SettingsUpdate));
         Assert.False(TenantRolePermissionMap.HasPermission(TenantMembershipRole.Member, PermissionCatalog.Tenant.MembersRead));

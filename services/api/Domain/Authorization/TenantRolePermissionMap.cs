@@ -32,7 +32,9 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.OwnershipTransfer,
             PermissionCatalog.Tenant.AuditRead,
             PermissionCatalog.Tenant.FacilitiesRead,
-            PermissionCatalog.Tenant.FacilitiesManage
+            PermissionCatalog.Tenant.FacilitiesManage,
+            PermissionCatalog.Tenant.AssetsRead,
+            PermissionCatalog.Tenant.AssetsManage
         };
 
         var administratorPermissions = new[]
@@ -46,13 +48,16 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.MembersRevoke,
             PermissionCatalog.Tenant.AuditRead,
             PermissionCatalog.Tenant.FacilitiesRead,
-            PermissionCatalog.Tenant.FacilitiesManage
+            PermissionCatalog.Tenant.FacilitiesManage,
+            PermissionCatalog.Tenant.AssetsRead,
+            PermissionCatalog.Tenant.AssetsManage
         };
 
         var memberPermissions = new[]
         {
             PermissionCatalog.Tenant.MetadataRead,
-            PermissionCatalog.Tenant.FacilitiesRead
+            PermissionCatalog.Tenant.FacilitiesRead,
+            PermissionCatalog.Tenant.AssetsRead
         };
 
         var map = new Dictionary<TenantMembershipRole, FrozenSet<PermissionKey>>
