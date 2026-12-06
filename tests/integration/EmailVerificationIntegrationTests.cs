@@ -111,6 +111,80 @@ public sealed class EmailVerificationIntegrationTests : IAsyncLifetime
         Assert.Contains(SecurityAuditEventType.EmailVerified, auditTypes);
     }
 
+    [Fact]
+    public async Task RequestVerification_WhenDeliveryUnconfigured_FailsClosedAndRollsBackToken()
+    {
+        var now = DateTime.UtcNow;
+        var user = User.Create($"fc.{Guid.NewGuid():N}@maintenx.internal", "hash", UserStatus.Active, now);
+
+        using (var seedDb = CreateDbContext())
+        {
+            seedDb.Users.Add(user);
+            await seedDb.SaveChangesAsync();
+        }
+
+        using (var reqDb = CreateDbContext())
+        {
+            var svc = new EmailVerificationService(reqDb, new FailClosedEmailDeliveryService(), TimeProvider.System);
+            await Assert.ThrowsAsync<EmailDeliveryUnavailableException>(() => svc.RequestVerificationAsync(user.Id, "127.0.0.1"));
+        }
+
+        using var verifyDb = CreateDbContext();
+        Assert.False(await verifyDb.EmailVerificationTokens.AsNoTracking().AnyAsync(t => t.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task ConfirmVerification_ExpiredOrRevokedOrConcurrent_EnforcesSecurityInvariants()
+    {
+        var now = DateTime.UtcNow;
+        var user = User.Create($"neg.{Guid.NewGuid():N}@maintenx.internal", "hash", UserStatus.Active, now);
+        var expiredRaw = "expired-token-secret";
+        var expiredHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(expiredRaw));
+        var expiredToken = EmailVerificationToken.Create(user.Id, user.Email, expiredHash, now.AddHours(-48), TimeSpan.FromHours(24));
+
+        var revokedRaw = "revoked-token-secret";
+        var revokedHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(revokedRaw));
+        var revokedToken = EmailVerificationToken.Create(user.Id, user.Email, revokedHash, now);
+        revokedToken.Revoke(now);
+
+        using (var seedDb = CreateDbContext())
+        {
+            seedDb.Users.Add(user);
+            seedDb.EmailVerificationTokens.AddRange(expiredToken, revokedToken);
+            await seedDb.SaveChangesAsync();
+        }
+
+        var delivery = new CapturingEmailDeliveryService();
+
+        using (var db = CreateDbContext())
+        {
+            var svc = new EmailVerificationService(db, delivery, TimeProvider.System);
+            var expiredRes = await svc.ConfirmVerificationAsync(new ConfirmEmailVerificationRequest(expiredRaw), "127.0.0.1");
+            Assert.False(expiredRes.IsSuccess);
+            Assert.Equal("TOKEN_EXPIRED", expiredRes.ErrorCode);
+
+            var revokedRes = await svc.ConfirmVerificationAsync(new ConfirmEmailVerificationRequest(revokedRaw), "127.0.0.1");
+            Assert.False(revokedRes.IsSuccess);
+            Assert.Equal("TOKEN_REVOKED", revokedRes.ErrorCode);
+
+            var reqRes = await svc.RequestVerificationAsync(user.Id, "127.0.0.1");
+            Assert.True(reqRes.IsSuccess);
+        }
+
+        // Concurrent confirmation of the same token: exactly 1 succeeds, 1 gets TOKEN_ALREADY_USED
+        using var db1 = CreateDbContext();
+        using var db2 = CreateDbContext();
+        var svc1 = new EmailVerificationService(db1, delivery, TimeProvider.System);
+        var svc2 = new EmailVerificationService(db2, delivery, TimeProvider.System);
+
+        var results = await Task.WhenAll(
+            svc1.ConfirmVerificationAsync(new ConfirmEmailVerificationRequest(delivery.LastToken!), "127.0.0.1"),
+            svc2.ConfirmVerificationAsync(new ConfirmEmailVerificationRequest(delivery.LastToken!), "127.0.0.1"));
+
+        Assert.Equal(1, results.Count(r => r.IsSuccess));
+        Assert.Equal(1, results.Count(r => !r.IsSuccess && r.ErrorCode == "TOKEN_ALREADY_USED"));
+    }
+
     private sealed class CapturingEmailDeliveryService : IEmailDeliveryService
     {
         public string? LastToken { get; private set; }

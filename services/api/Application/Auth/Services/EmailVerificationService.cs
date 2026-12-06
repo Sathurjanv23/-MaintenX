@@ -41,10 +41,6 @@ public sealed class EmailVerificationService : IEmailVerificationService
         var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
         var strategy = _dbContext.Database.CreateExecutionStrategy();
 
-        string? rawTokenToSend = null;
-        string? recipientEmail = null;
-        DateTime? expiresAtUtc = null;
-
         var result = await strategy.ExecuteAsync(async () =>
         {
             await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
@@ -104,19 +100,13 @@ public sealed class EmailVerificationService : IEmailVerificationService
                     SecurityAuditMetadata.Actions.EmailVerificationSent)));
 
             await _dbContext.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
 
-            rawTokenToSend = rawToken;
-            recipientEmail = user.Email;
-            expiresAtUtc = entity.ExpiresAtUtc;
+            await _emailDelivery.SendEmailVerificationAsync(user.Email, rawToken, entity.ExpiresAtUtc, cancellationToken);
+
+            await tx.CommitAsync(cancellationToken);
 
             return EmailVerificationRequestResult.Success(entity.ExpiresAtUtc);
         });
-
-        if (rawTokenToSend is not null && recipientEmail is not null && expiresAtUtc.HasValue)
-        {
-            await _emailDelivery.SendEmailVerificationAsync(recipientEmail, rawTokenToSend, expiresAtUtc.Value, cancellationToken);
-        }
 
         return result;
     }

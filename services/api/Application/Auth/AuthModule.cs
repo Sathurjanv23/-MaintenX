@@ -284,16 +284,23 @@ public sealed class AuthModule : IModule
             }
 
             var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString();
-            var result = await verificationService.RequestVerificationAsync(userId, ipAddress, cancellationToken);
-
-            if (result.IsSuccess)
+            try
             {
-                return result.StatusCode == StatusCodes.Status200OK
-                    ? Results.Ok(new { status = "AlreadyVerified" })
-                    : Results.Accepted(value: new { status = "VerificationRequested", result.ExpiresAtUtc });
-            }
+                var result = await verificationService.RequestVerificationAsync(userId, ipAddress, cancellationToken);
 
-            return CreateProblem(httpContext, result.StatusCode, "Unauthorized", result.ErrorMessage ?? "Verification request failed.");
+                if (result.IsSuccess)
+                {
+                    return result.StatusCode == StatusCodes.Status200OK
+                        ? Results.Ok(new { status = "AlreadyVerified" })
+                        : Results.Accepted(value: new { status = "VerificationRequested", result.ExpiresAtUtc });
+                }
+
+                return CreateProblem(httpContext, result.StatusCode, "Unauthorized", result.ErrorMessage ?? "Verification request failed.");
+            }
+            catch (EmailDeliveryUnavailableException ex)
+            {
+                return CreateProblem(httpContext, StatusCodes.Status503ServiceUnavailable, "Service Unavailable", ex.Message);
+            }
         })
         .WithName("RequestEmailVerification")
         .WithSummary("Request email ownership verification token")
