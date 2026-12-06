@@ -5,21 +5,24 @@ on:
     branches:
       - main
       - develop
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+      - develop
       - 'chore/**'
       - 'feat/**'
       - 'fix/**'
       - 'test/**'
-  pull_request:
-    branches:
-      - main
-      - develop
+      - 'docs/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
 jobs:
   validate-docker:
@@ -63,14 +66,23 @@ jobs:
 
       - name: Provision restricted application role in PostgreSQL
         run: |
-          docker exec $(docker ps -q --filter ancestor=postgres:16-alpine) psql -U postgres -d postgres -c "CREATE ROLE maintenx_app WITH LOGIN PASSWORD 'maintenx_ci_app_secret_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE;"
-          docker exec $(docker ps -q --filter ancestor=postgres:16-alpine) psql -U postgres -d postgres -c "CREATE DATABASE maintenx_dev OWNER maintenx_app;"
-          docker exec $(docker ps -q --filter ancestor=postgres:16-alpine) psql -U postgres -d postgres -c "GRANT ALL PRIVILEGES ON DATABASE maintenx_dev TO maintenx_app;"
+          PG_CONTAINER=$(docker ps -q --filter ancestor=postgres:16-alpine)
+          docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c "CREATE ROLE maintenx_app WITH LOGIN PASSWORD 'maintenx_ci_app_secret_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;"
+          docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c "CREATE DATABASE maintenx_dev OWNER maintenx_app;"
+          docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c "GRANT ALL PRIVILEGES ON DATABASE maintenx_dev TO maintenx_app;"
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
 
       - name: Restore dependencies
         run: dotnet restore MaintenX.sln
@@ -100,6 +112,14 @@ jobs:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=maintenx_dev;Username=maintenx_app;Password=maintenx_ci_app_secret_pass;"
           TestDatabase__AllowProvisioning: "true"
           TestDatabase__AllowedHosts: "localhost;127.0.0.1;postgres"
+
+      - name: Upload Backend Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: tests/**/TestResults/*.trx
+          if-no-files-found: ignore
 
   frontend-ci:
     name: Frontend Lint & Build (Next.js)
@@ -131,6 +151,10 @@ jobs:
       - name: Frontend Unit & Component Tests
         working-directory: apps/web
         run: pnpm test
+
+      - name: TypeScript Typecheck
+        working-directory: apps/web
+        run: pnpm exec tsc --noEmit
 
       - name: Next.js Production Build
         working-directory: apps/web
