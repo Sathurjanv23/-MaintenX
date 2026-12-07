@@ -5,7 +5,7 @@
 **Audit Date:** 2026-12-06
 **Auditor Roles:** Senior .NET Software Architect, Security Engineer, DevOps Engineer
 **Repository:** `Sathurjanv23/-MaintenX`
-**Closure Branch:** `docs/004-10-post-merge-closure` (pending final PR merge into `main`)
+**Latest Integrated Baseline:** `main` (`729e6cdc2d4e501ac9a0f3a8d95015713c6a1992`, FEAT-009 merged via PR `#157`)
 
 ---
 
