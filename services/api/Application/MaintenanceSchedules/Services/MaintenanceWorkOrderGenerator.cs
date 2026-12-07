@@ -106,8 +106,8 @@ public sealed class MaintenanceWorkOrderGenerator : IMaintenanceWorkOrderGenerat
             return await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-                var lockKey = PreventiveMaintenancePollingService.ComputeScheduleLockKey(tenantId, scheduleId);
-                if (!await PreventiveMaintenancePollingService.TryAcquireAdvisoryLockAsync(_dbContext, lockKey, ct))
+                var lockKey = PreventiveMaintenancePollingDispatcher.ComputeScheduleLockKey(tenantId, scheduleId);
+                if (!await PreventiveMaintenancePollingDispatcher.TryAcquireAdvisoryLockAsync(_dbContext, lockKey, ct))
                 {
                     await tx.RollbackAsync(ct);
                     return new ScheduleGenerationBatchResult(0, 1, 0, Array.Empty<Guid>());
