@@ -5,6 +5,7 @@ import '../storage/offline_store.dart';
 import '../storage/secure_token_storage.dart';
 import '../../features/assets/asset_repository.dart';
 import '../../features/auth/auth_controller.dart';
+import '../../features/sync/outbox_store.dart';
 import '../../features/workorders/work_order_repository.dart';
 
 typedef ClockUtc = DateTime Function();
@@ -15,11 +16,13 @@ class AppDependencies {
     ClockUtc? clockUtc,
     SecureTokenStorage? tokenStorage,
     OfflineStore? offlineStore,
+    OutboxStore? outboxStore,
     http.Client? httpClient,
   })  : apiBaseUrl = apiBaseUrl ?? AppConfig.apiBaseUrl,
         clockUtc = clockUtc ?? (() => DateTime.now().toUtc()),
         tokenStorage = tokenStorage ?? PlatformSecureTokenStorage() {
     this.offlineStore = offlineStore ?? EncryptedSqliteOfflineStore(tokenStorage: this.tokenStorage);
+    this.outboxStore = outboxStore ?? SqliteOutboxStore(tokenStorage: this.tokenStorage);
     late final AuthController controller;
     apiClient = MaintenXApiClient(
       baseUrl: this.apiBaseUrl,
@@ -49,6 +52,7 @@ class AppDependencies {
   final ClockUtc clockUtc;
   final SecureTokenStorage tokenStorage;
   late final OfflineStore offlineStore;
+  late final OutboxStore outboxStore;
   late final MaintenXApiClient apiClient;
   late final AuthController authController;
   late final WorkOrderRepository workOrderRepository;
