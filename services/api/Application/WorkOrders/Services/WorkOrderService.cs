@@ -267,8 +267,10 @@ public sealed class WorkOrderService : IWorkOrderService
         if (command.TenantId == Guid.Empty) return WorkOrderOperationResult<WorkOrderResponse>.Validation("TenantId is required.");
         if (command.ScheduleId == Guid.Empty || command.OccurrenceId == Guid.Empty)
             return WorkOrderOperationResult<WorkOrderResponse>.Validation("ScheduleId and OccurrenceId are required.");
-        if (command.SystemActorUserId == Guid.Empty)
-            return WorkOrderOperationResult<WorkOrderResponse>.Validation("SystemActorUserId is required.");
+        if (command.SystemActorUserId != MaintenX.Api.Application.MaintenanceSchedules.Services.MaintenanceSystemActors.PreventiveMaintenanceWorkerId)
+            return WorkOrderOperationResult<WorkOrderResponse>.Forbidden(
+                "Only the trusted preventive maintenance system actor may generate scheduled work orders.",
+                "INVALID_SYSTEM_ACTOR");
 
         return await ExecuteMutationAsync(command.TenantId, async () =>
         {

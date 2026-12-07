@@ -24,8 +24,9 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 1E (Next.js Web Auth UI & Email Verification Security Prerequisite)**: **100% COMPLETE** (merged on `main` via PR `#97`).
 - **Milestone 2A (Facilities & Spatial Hierarchy Management — FEAT-006)**: **100% COMPLETE** (merged on `main` via PR `#114`).
 - **Milestone 2B (Equipment Asset Catalog & Lifecycle Tracking — FEAT-007)**: **100% COMPLETE** (merged on `main` via PR `#122`).
-- **Milestone 3A (Reactive Work Order Management — FEAT-008)**: **IMPLEMENTATION COMPLETE (Pending Cumulative PR Merge into `main`)** (`WorkOrder`, `WorkOrderHistory`, `TenantSiteAssignment`, `WorkOrdersModule`, `/work-orders` & `/work-orders/[id]` Next.js UI).
-- **Milestones 3B–5 (Mobile Field App, Maintenance Schedules, Notifications, Analytics)**: **NOT STARTED** (Architecture planned).
+- **Milestone 3A (Reactive Work Order Management — FEAT-008)**: **100% COMPLETE** (merged on `main` via PR `#132`).
+- **Milestone 4A (Preventive Maintenance Scheduling & Automated Work Order Generation — FEAT-009)**: **100% COMPLETE** (merged on `main` via PR `#157`; includes `ISiteAccessEvaluator` remediation on Facilities & Assets, calendar/runtime recurrence engines, `MaintenX.Worker` polling dispatcher, `/api/v1/maintenance-schedules` REST API, and `/maintenance-schedules` Next.js UI).
+- **Milestones 3B, 4B, 5 (Mobile Field App FEAT-010, Notifications FEAT-011, Analytics FEAT-012)**: **NOT STARTED** (Architecture planned).
 
 ---
 
@@ -35,7 +36,7 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 | :--- | :--- | :--- | :--- | :--- |
 | **API Backend** | ASP.NET Core (.NET 10 LTS) | `net10.0` (pinned in `global.json` to `10.0.100`) | Minimal APIs via `IModule` (`AuthModule`, `TenancyModule`, `PlatformAdminModule`, `TenantMembershipModule`), Clean Architecture layers, RFC 7807 problem details, health endpoints | **PASSED** (Release Build 0 warnings/0 errors + 777 Unit Tests + 434 Integration Tests) |
 | **Database & ORM** | PostgreSQL 16 Alpine / EF Core 10 | PostgreSQL 16 Alpine, EF Core `10.0.0`, Npgsql `10.0.0` | `platform` schema, UUID PKs, snake_case, `SELECT ... FOR UPDATE` locking, EF migrations | **PASSED in CI** (Isolated disposable DBs `maintenx_test_*` validated) |
-| **Background Worker** | .NET 10 Worker Service | `net10.0` | Skeleton hosted background service (`MaintenX.Worker`) with 30s heartbeat pulse | **PASSED in CI** (Compiled Release cleanly with 0 errors) |
+| **Background Worker** | .NET 10 Worker Service | `net10.0` | `MaintenX.Worker` running `PreventiveMaintenancePollingDispatcher` with PostgreSQL advisory locks & exponential failure backoff | **PASSED in CI** (Compiled Release with 0 warnings/0 errors + PostgreSQL worker integration tests) |
 | **Web Frontend** | Next.js (React 18, TypeScript) | Next.js `14.2.35`, TypeScript `5.5.4`, Tailwind `3.4.14` | Client-rendered status dashboard connecting to `/health/live`, `/health/ready`, `/api/v1/info` | **PASSED** (`pnpm lint` and `pnpm build` verified locally & in CI) |
 | **Mobile App** | Flutter / Dart | Flutter SDK `3.29.0` (Dart 3.x) | Material 3 startup screen, Android/iOS platform runners, loopback API configuration | **PASSED in CI** (`flutter analyze` + `flutter test` verified in CI) |
 | **Containerization** | Docker Compose | Compose file v3.8+ specification | Single container: `maintenx-postgres` (PostgreSQL 16) with healthcheck and role initialization script | **PASSED** (`docker-compose config` verified locally & in CI) |

@@ -9,12 +9,16 @@ using MaintenX.Api.Application.Facilities.Services;
 using MaintenX.Api.Application.MaintenanceSchedules.Contracts;
 using MaintenX.Api.Application.MaintenanceSchedules.Services;
 using MaintenX.Api.Application.Tenancy.Context;
+using MaintenX.Api.Application.WorkOrders.Contracts;
 using MaintenX.Api.Application.WorkOrders.Services;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.MaintenanceSchedules;
 using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.WorkOrders;
 using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -248,5 +252,77 @@ public sealed class PreventiveMaintenanceSecurityAndConcurrencyTests : IAsyncLif
         Assert.Contains("Original Step", wo.ChecklistSnapshotJson);
         Assert.DoesNotContain("Updated Step", wo.ChecklistSnapshotJson);
         Assert.Equal("Original LOTO Rule", wo.SafetyGuidelines);
+    }
+
+    [Fact]
+    public async Task SystemWorkerIdentity_CannotBypassRealRbacOrAcceptSpoofedSystemActor()
+    {
+        var now = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+        var tenant = Tenant.Create("pm-sys-neg", "PM Sys Neg", TenantStatus.Active);
+        var humanUser = User.Create("pmsys-human@example.com", "hash", UserStatus.Active, now);
+        var humanM = TenantMembership.Create(tenant.Id, humanUser.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
+
+        using (var seed = CreateDbContext())
+        {
+            seed.Tenants.Add(tenant);
+            seed.Users.Add(humanUser);
+            using (seed.CreatePrivilegedTenantBypassScope("Seed worker negative security test"))
+            {
+                seed.TenantMemberships.Add(humanM);
+                await seed.SaveChangesAsync();
+            }
+        }
+
+        // 1. Even if a TenantContext is populated with PreventiveMaintenanceWorkerId, real TenantPermissionEvaluator MUST deny it
+        var workerAccessor = new TenantContextAccessor();
+        workerAccessor.SetContext(new TenantContext(
+            tenant.Id, tenant.Slug, tenant.DisplayName,
+            MaintenanceSystemActors.PreventiveMaintenanceWorkerId,
+            MaintenanceSystemActors.PreventiveMaintenanceWorkerId,
+            TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
+
+        await using var db = CreateDbContext(workerAccessor);
+        var realEvaluator = new TenantPermissionEvaluator(
+            new HttpContextAccessor(),
+            new NoOpAuthenticationService(),
+            workerAccessor,
+            db,
+            TimeProvider.System,
+            NullLogger<TenantPermissionEvaluator>.Instance);
+
+        var rbacResult = await realEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, tenant.Id);
+        Assert.False(rbacResult.IsAllowed);
+
+        // 2. WorkOrderService.CreateFromMaintenanceScheduleAsync must reject any spoofed/human SystemActorUserId
+        var stubEval = new StubEvaluator(tenant.Id, humanUser.Id, humanM.Id, TenantMembershipRole.Owner);
+        var siteAccess = new SiteAccessEvaluator(db, stubEval, TimeProvider.System);
+        var woSvc = new WorkOrderService(db, stubEval, siteAccess, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
+
+        var spoofed = await woSvc.CreateFromMaintenanceScheduleAsync(new CreatePreventiveWorkOrderCommand(
+            tenant.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "PM:spoof",
+            humanUser.Id,
+            "Spoofed",
+            "Attempt to impersonate system worker",
+            WorkOrderCategory.General,
+            WorkOrderPriority.Low,
+            Guid.NewGuid(),
+            null, null, null, null,
+            now, now, null, null, null, null, null));
+
+        Assert.False(spoofed.IsSuccess);
+        Assert.Equal(WorkOrderOperationErrorKind.Forbidden, spoofed.ErrorKind);
+    }
+
+    private sealed class NoOpAuthenticationService : IAuthenticationService
+    {
+        public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme) =>
+            Task.FromResult(AuthenticateResult.NoResult());
+        public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignInAsync(HttpContext context, string? scheme, System.Security.Claims.ClaimsPrincipal principal, AuthenticationProperties? properties) => Task.CompletedTask;
+        public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
     }
 }
