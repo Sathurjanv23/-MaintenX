@@ -1403,6 +1403,23 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_chk_exec_work_orders_tenant_wo");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrderSafetyAcknowledgement", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("AcknowledgedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("acknowledged_at_utc");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<bool>("IsConfirmed").HasColumnType("boolean").HasColumnName("is_confirmed");
+                    b.Property<string>("SafetyGuidelinesSnapshot").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("safety_guidelines_snapshot");
+                    b.Property<string>("SafetySnapshotHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("safety_snapshot_hash");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<Guid>("TechnicianUserId").HasColumnType("uuid").HasColumnName("technician_user_id");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_work_order_safety_acknowledgements");
+                    b.HasIndex("TenantId", "WorkOrderId", "TechnicianUserId", "SafetySnapshotHash").IsUnique().HasDatabaseName("ix_wo_safety_ack_tenant_wo_tech_hash_unique");
+                    b.ToTable("work_order_safety_acknowledgements", "platform");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_safety_ack_work_orders_tenant_id_work_order_id");
+                });
+
 #pragma warning restore 612, 618
         }
     }

@@ -184,6 +184,19 @@ public sealed class WorkOrdersModule : IModule
             return MapResult(httpContext, await service.UpsertWorkOrderChecklistItemAsync(id, req, httpContext.TraceIdentifier, ct));
         }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
 
+        group.MapGet("/{workOrderId}/safety-acknowledgements", async (string workOrderId, IWorkOrderService service, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
+            return MapResult(httpContext, await service.GetWorkOrderSafetyStatusAsync(id, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapPost("/{workOrderId}/safety-acknowledgements", async (string workOrderId, [FromBody] AcknowledgeWorkOrderSafetyRequest? req, IWorkOrderService service, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
+            if (req is null) return MissingBodyProblem(httpContext);
+            return MapResult(httpContext, await service.AcknowledgeSafetyAsync(id, req, httpContext.TraceIdentifier, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
+
         group.MapPost("/{workOrderId}/verify", async (string workOrderId, [FromBody] VerifyWorkOrderRequest? req, IWorkOrderService service, HttpContext httpContext, CancellationToken ct) =>
         {
             if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
