@@ -1,5 +1,6 @@
 namespace MaintenX.Api.Application.MaintenanceSchedules.Services;
 
+using System.Data;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.MaintenanceSchedules.Contracts;
 using MaintenX.Api.Application.WorkOrders.Contracts;
@@ -98,6 +99,34 @@ public sealed class MaintenanceWorkOrderGenerator : IMaintenanceWorkOrderGenerat
         Guid scheduleId,
         string? correlationId = null,
         CancellationToken ct = default)
+    {
+        if (_dbContext.Database.CurrentTransaction is null && _dbContext.Database.IsNpgsql())
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+                var lockKey = PreventiveMaintenancePollingService.ComputeScheduleLockKey(tenantId, scheduleId);
+                if (!await PreventiveMaintenancePollingService.TryAcquireAdvisoryLockAsync(_dbContext, lockKey, ct))
+                {
+                    await tx.RollbackAsync(ct);
+                    return new ScheduleGenerationBatchResult(0, 1, 0, Array.Empty<Guid>());
+                }
+
+                var result = await ProcessScheduleCoreAsync(tenantId, scheduleId, correlationId, ct);
+                await tx.CommitAsync(ct);
+                return result;
+            });
+        }
+
+        return await ProcessScheduleCoreAsync(tenantId, scheduleId, correlationId, ct);
+    }
+
+    private async Task<ScheduleGenerationBatchResult> ProcessScheduleCoreAsync(
+        Guid tenantId,
+        Guid scheduleId,
+        string? correlationId,
+        CancellationToken ct)
     {
         var schedule = await _dbContext.MaintenanceSchedules
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == scheduleId, ct);
