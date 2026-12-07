@@ -1,14 +1,24 @@
 import 'dart:convert';
 import '../../core/network/api_client.dart';
+import '../../core/storage/offline_store.dart';
 import 'work_order_models.dart';
 
 class WorkOrderRepository {
-  WorkOrderRepository({required MaintenXApiClient apiClient}) : _apiClient = apiClient;
+  WorkOrderRepository({
+    required MaintenXApiClient apiClient,
+    OfflineStore? offlineStore,
+    DateTime Function()? clockUtc,
+  })  : _apiClient = apiClient,
+        _offlineStore = offlineStore,
+        _clockUtc = clockUtc ?? (() => DateTime.now().toUtc());
 
   final MaintenXApiClient _apiClient;
+  final OfflineStore? _offlineStore;
+  final DateTime Function() _clockUtc;
 
   Future<PagedWorkOrders> listWorkOrders({
     required String tenantId,
+    String? userId,
     String? status,
     String? search,
     int page = 1,
@@ -26,19 +36,41 @@ class WorkOrderRepository {
     }
 
     final query = Uri(queryParameters: params).query;
-    final res = await _apiClient.authorizedRequest(
-      'GET',
-      '/api/v1/work-orders?$query',
-      tenantId: tenantId,
-    );
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
-    final rawItems = (json['items'] as List<dynamic>?) ?? const <dynamic>[];
-    final items = rawItems
-        .whereType<Map<String, dynamic>>()
-        .map(MobileWorkOrder.fromJson)
-        .toList(growable: false);
-    final total = (json['totalCount'] as num?)?.toInt() ?? items.length;
-    return PagedWorkOrders(items: items, totalCount: total);
+    try {
+      final res = await _apiClient.authorizedRequest(
+        'GET',
+        '/api/v1/work-orders?$query',
+        tenantId: tenantId,
+      );
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawItems = (json['items'] as List<dynamic>?) ?? const <dynamic>[];
+      final items = rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(MobileWorkOrder.fromJson)
+          .toList(growable: false);
+      final total = (json['totalCount'] as num?)?.toInt() ?? items.length;
+      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
+        await _offlineStore.upsertWorkOrders(
+          userId: userId,
+          tenantId: tenantId,
+          items: items,
+          cachedAtUtc: _clockUtc(),
+        );
+      }
+      return PagedWorkOrders(items: items, totalCount: total);
+    } catch (_) {
+      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
+        final cached = await _offlineStore.getCachedWorkOrders(
+          userId: userId,
+          tenantId: tenantId,
+          nowUtc: _clockUtc(),
+        );
+        if (cached.isNotEmpty) {
+          return PagedWorkOrders(items: cached, totalCount: cached.length);
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<MobileWorkOrder> getWorkOrder({
