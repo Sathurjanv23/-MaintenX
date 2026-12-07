@@ -65,7 +65,7 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
             try
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
-                var accessor = scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
+                var accessor = (TenantContextAccessor)scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
                 accessor.SetContext(new TenantContext(
                     tenantId,
                     "pm-worker",
@@ -197,7 +197,7 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
-            var accessor = scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
+            var accessor = (TenantContextAccessor)scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
             accessor.SetContext(new TenantContext(
                 tenantId, "pm-worker", "Preventive Maintenance Worker",
                 MaintenanceSystemActors.PreventiveMaintenanceWorkerId, Guid.Empty,
