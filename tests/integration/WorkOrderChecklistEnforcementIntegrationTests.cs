@@ -204,8 +204,9 @@ public sealed class WorkOrderChecklistEnforcementIntegrationTests : IAsyncLifeti
         Assert.True(completed.IsSuccess);
 
         // Verify, Close, Reopen -> checklist execution history preserved
+        dbOwner.ChangeTracker.Clear();
         var verified = await woOwner.VerifyAndCloseAsync(pmWo.Id, new VerifyWorkOrderRequest(completed.Data!.Version, "Approved"));
-        Assert.True(verified.IsSuccess);
+        Assert.True(verified.IsSuccess, verified.ErrorMessage);
         var reopened = await woOwner.ReopenWorkOrderAsync(pmWo.Id, new WorkOrderReasonRequest(verified.Data!.Version, "Follow-up needed"));
         Assert.True(reopened.IsSuccess);
 
