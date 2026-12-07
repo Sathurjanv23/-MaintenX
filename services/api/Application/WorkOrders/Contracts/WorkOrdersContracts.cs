@@ -57,7 +57,35 @@ public sealed record WorkOrderResponse(
     decimal PartsCost,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    long Version);
+    long Version,
+    Guid? MaintenanceScheduleId = null,
+    Guid? MaintenanceScheduleOccurrenceId = null,
+    Guid? AssignedTeamId = null,
+    string? SafetyGuidelines = null,
+    string? ChecklistSnapshotJson = null);
+
+public sealed record CreatePreventiveWorkOrderCommand(
+    Guid TenantId,
+    Guid ScheduleId,
+    Guid OccurrenceId,
+    string IdempotencyKey,
+    Guid SystemActorUserId,
+    string Title,
+    string Description,
+    WorkOrderCategory Category,
+    WorkOrderPriority Priority,
+    Guid SiteId,
+    Guid? BuildingId = null,
+    Guid? FloorId = null,
+    Guid? FacilityUnitId = null,
+    Guid? AssetId = null,
+    DateTime? ScheduledStartAtUtc = null,
+    DateTime? ScheduledDueAtUtc = null,
+    Guid? AssignedToUserId = null,
+    Guid? AssignedTeamId = null,
+    string? SafetyGuidelines = null,
+    string? ChecklistSnapshotJson = null,
+    string? CorrelationId = null);
 
 public sealed record CreateWorkOrderRequest(
     string Title,

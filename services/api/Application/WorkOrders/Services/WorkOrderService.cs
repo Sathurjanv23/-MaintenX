@@ -237,6 +237,83 @@ public sealed class WorkOrderService : IWorkOrderService
         }, ct);
     }
 
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> CreateFromMaintenanceScheduleAsync(
+        CreatePreventiveWorkOrderCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.TenantId == Guid.Empty) return WorkOrderOperationResult<WorkOrderResponse>.Validation("TenantId is required.");
+        if (command.ScheduleId == Guid.Empty || command.OccurrenceId == Guid.Empty)
+            return WorkOrderOperationResult<WorkOrderResponse>.Validation("ScheduleId and OccurrenceId are required.");
+        if (command.SystemActorUserId == Guid.Empty)
+            return WorkOrderOperationResult<WorkOrderResponse>.Validation("SystemActorUserId is required.");
+
+        return await ExecuteMutationAsync(command.TenantId, async () =>
+        {
+            var existingByOcc = await _dbContext.WorkOrders.AsNoTracking()
+                .FirstOrDefaultAsync(w => w.TenantId == command.TenantId &&
+                                          (w.MaintenanceScheduleOccurrenceId == command.OccurrenceId ||
+                                           w.IdempotencyKey == command.IdempotencyKey), ct);
+            if (existingByOcc is not null)
+            {
+                var replay = await MapWorkOrdersAsync(command.TenantId, new[] { existingByOcc }, ct);
+                return WorkOrderOperationResult<WorkOrderResponse>.Ok(replay[0]);
+            }
+
+            var locErr = await ValidateActiveLocationAsync<WorkOrderResponse>(
+                command.TenantId, command.SiteId, command.BuildingId, command.FloorId, command.FacilityUnitId, ct);
+            if (locErr is not null) return locErr;
+
+            if (command.AssetId.HasValue)
+            {
+                var asset = await _dbContext.Assets.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.TenantId == command.TenantId && a.Id == command.AssetId.Value, ct);
+                if (asset is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Asset was not found.", "ASSET_NOT_FOUND");
+                if (asset.Status is AssetStatus.Archived or AssetStatus.Retired)
+                    return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Cannot generate a work order for an archived or retired asset.", "ASSET_INELIGIBLE");
+                if (asset.SiteId != command.SiteId)
+                    return WorkOrderOperationResult<WorkOrderResponse>.Validation("Asset does not belong to the specified site.");
+            }
+
+            var count = await _dbContext.WorkOrders.AsNoTracking().CountAsync(w => w.TenantId == command.TenantId, ct);
+            var refNum = $"WO-{(count + 1):D6}";
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+            var wo = WorkOrder.Create(
+                command.TenantId, refNum, command.Title, command.Description,
+                command.Category, command.Priority, command.SystemActorUserId,
+                command.SiteId, command.BuildingId, command.FloorId, command.FacilityUnitId, command.AssetId,
+                command.ScheduledStartAtUtc, command.ScheduledDueAtUtc, command.IdempotencyKey, now);
+
+            wo.AttachPreventiveMaintenanceContext(
+                command.ScheduleId, command.OccurrenceId, command.AssignedTeamId,
+                command.SafetyGuidelines, command.ChecklistSnapshotJson);
+
+            _dbContext.WorkOrders.Add(wo);
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                command.TenantId, wo.Id, command.SystemActorUserId, WorkOrderAction.Created,
+                null, wo.Status, null, null, $"Auto-generated from PM schedule {command.ScheduleId}", now, wo.Version, command.CorrelationId));
+
+            if (command.AssignedToUserId.HasValue)
+            {
+                var prevStatus = wo.Status;
+                wo.Assign(command.AssignedToUserId.Value, now);
+                _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                    command.TenantId, wo.Id, command.SystemActorUserId, WorkOrderAction.Assigned,
+                    prevStatus, wo.Status, null, command.AssignedToUserId.Value,
+                    "Default PM assignee applied", now, wo.Version, command.CorrelationId));
+            }
+
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                command.TenantId, command.SystemActorUserId, "PreventiveWorkOrderGenerated", "None", wo.Status.ToString(),
+                $"Generated work order {wo.ReferenceNumber} ({wo.Id}) for PM schedule {command.ScheduleId} occurrence {command.OccurrenceId}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(command.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
     public async Task<WorkOrderOperationResult<WorkOrderResponse>> UpdateWorkOrderAsync(
         Guid workOrderId,
         UpdateWorkOrderRequest request,
@@ -663,7 +740,9 @@ public sealed class WorkOrderService : IWorkOrderService
                 w.CompletedAtUtc, w.VerifiedAtUtc, w.VerifiedByUserId, w.ClosedAtUtc, w.CancelledAtUtc,
                 w.ResolutionSummary, w.VerificationNotes, w.CancellationReason, w.HoldReason, w.ReopenReason,
                 w.LaborMinutes, w.LaborCost, w.PartsCost,
-                w.CreatedAtUtc, w.UpdatedAtUtc, w.Version);
+                w.CreatedAtUtc, w.UpdatedAtUtc, w.Version,
+                w.MaintenanceScheduleId, w.MaintenanceScheduleOccurrenceId, w.AssignedTeamId,
+                w.SafetyGuidelines, w.ChecklistSnapshotJson);
         }).ToList();
     }
 }
