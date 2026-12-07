@@ -119,7 +119,7 @@ class _AssetScannerScreenState extends State<AssetScannerScreen> {
                           }
                         }
                       },
-                      errorBuilder: (BuildContext context, MobileScannerException error) {
+                      errorBuilder: (BuildContext context, MobileScannerException error, Widget? child) {
                         return Container(
                           color: Colors.black87,
                           alignment: Alignment.center,
