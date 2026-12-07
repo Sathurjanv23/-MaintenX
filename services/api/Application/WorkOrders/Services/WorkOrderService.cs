@@ -63,6 +63,28 @@ public sealed class WorkOrderService : IWorkOrderService
         Func<Task<WorkOrderOperationResult<T>>> action,
         CancellationToken ct)
     {
+        if (_dbContext.Database.CurrentTransaction is not null)
+        {
+            try
+            {
+                await AcquireTenantLockAsync(tenantId, ct);
+                return await action();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return WorkOrderOperationResult<T>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return WorkOrderOperationResult<T>.Validation(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogWarning(ex, "Database constraint violation during work order mutation for Tenant {TenantId}.", tenantId);
+                return WorkOrderOperationResult<T>.Conflict("Work order constraint conflict.", "CONSTRAINT_CONFLICT");
+            }
+        }
+
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
