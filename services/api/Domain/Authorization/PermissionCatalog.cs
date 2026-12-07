@@ -51,6 +51,9 @@ public static class PermissionCatalog
         public static readonly PermissionKey WorkOrdersComplete = PermissionKey.Parse("tenant.workorders.complete");
         public static readonly PermissionKey WorkOrdersVerify = PermissionKey.Parse("tenant.workorders.verify");
         public static readonly PermissionKey SitesAssignmentsManage = PermissionKey.Parse("tenant.sites.assignments.manage");
+        public static readonly PermissionKey MaintenanceSchedulesRead = PermissionKey.Parse("tenant.maintenance_schedules.read");
+        public static readonly PermissionKey MaintenanceSchedulesManage = PermissionKey.Parse("tenant.maintenance_schedules.manage");
+        public static readonly PermissionKey MeterReadingsRecord = PermissionKey.Parse("tenant.meter_readings.record");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -90,7 +93,10 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.WorkOrdersManage, "Triage, update, hold, resume, reopen, and cancel work orders."),
             new PermissionDefinition(Tenant.WorkOrdersComplete, "Start assigned work orders and submit resolution, labor, and parts records."),
             new PermissionDefinition(Tenant.WorkOrdersVerify, "Verify and close completed work orders."),
-            new PermissionDefinition(Tenant.SitesAssignmentsManage, "Grant and revoke per-site access assignments for tenant members.")
+            new PermissionDefinition(Tenant.SitesAssignmentsManage, "Grant and revoke per-site access assignments for tenant members."),
+            new PermissionDefinition(Tenant.MaintenanceSchedulesRead, "View preventive maintenance schedules, checklists, teams, and generation history at authorized sites."),
+            new PermissionDefinition(Tenant.MaintenanceSchedulesManage, "Create, update, activate, pause, resume, and archive preventive maintenance schedules, checklists, and teams."),
+            new PermissionDefinition(Tenant.MeterReadingsRecord, "Record equipment meter readings for authorized assets.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);

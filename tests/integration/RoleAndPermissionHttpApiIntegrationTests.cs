@@ -150,7 +150,7 @@ public class RoleAndPermissionHttpApiIntegrationTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, permResp.StatusCode);
             using var doc = JsonDocument.Parse(await permResp.Content.ReadAsStringAsync());
             Assert.Equal("Member", doc.RootElement.GetProperty("role").GetString());
-            Assert.Equal(6, doc.RootElement.GetProperty("permissions").GetArrayLength());
+            Assert.Equal(8, doc.RootElement.GetProperty("permissions").GetArrayLength());
         }
 
         // 2. Member denied audit log (403)
