@@ -3,6 +3,7 @@ import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../storage/secure_token_storage.dart';
 import '../../features/auth/auth_controller.dart';
+import '../../features/workorders/work_order_repository.dart';
 
 typedef ClockUtc = DateTime Function();
 
@@ -28,6 +29,7 @@ class AppDependencies {
       tokenStorage: this.tokenStorage,
     );
     authController = controller;
+    workOrderRepository = WorkOrderRepository(apiClient: apiClient);
   }
 
   final String apiBaseUrl;
@@ -35,4 +37,5 @@ class AppDependencies {
   final SecureTokenStorage tokenStorage;
   late final MaintenXApiClient apiClient;
   late final AuthController authController;
+  late final WorkOrderRepository workOrderRepository;
 }
