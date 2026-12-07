@@ -132,14 +132,16 @@ public sealed class AutomatedWorkOrderGenerationIntegrationTests : IAsyncLifetim
         var team = (await teamSvc.CreateTeamAsync(new CreateTechnicianTeamRequest("Mechanical", null, site.Id))).Data!;
         Assert.True((await teamSvc.AddMemberAsync(team.Id, new AddTechnicianTeamMemberRequest(techM.Id, true))).IsSuccess);
 
-        // Calendar schedule starting in the past so 1 occurrence is due immediately
-        var pastStart = DateTime.UtcNow.AddMinutes(-5);
+        // Calendar schedule starting 5 minutes ago on an exact minute boundary so 1 occurrence is due immediately
+        var utcNow = DateTime.UtcNow;
+        var pastStart = new DateTime(utcNow.Year, utcNow.Month, utcNow.Day, utcNow.Hour, utcNow.Minute, 0, DateTimeKind.Utc).AddMinutes(-5);
         var sched = (await schedSvc.CreateScheduleAsync(new CreateMaintenanceScheduleRequest(
             "PM-COMP-D", "Daily Compressor Check", "Check pressure and oil", MaintenanceRecurrenceType.Calendar,
             site.Id, pastStart, AssetId: asset.Id, ChecklistId: checklist.Id, DefaultTechnicianTeamId: team.Id,
             CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Daily, TimeOfDayMinutes: pastStart.Hour * 60 + pastStart.Minute)))).Data!;
 
         var gen1 = await generator.ProcessScheduleAsync(tenant.Id, sched.Id);
+        Assert.Equal(0, gen1.FailedCount);
         Assert.Equal(1, gen1.GeneratedCount);
         var woId = gen1.GeneratedWorkOrderIds[0];
 
