@@ -76,4 +76,109 @@ class WorkOrderRepository {
     );
     return WorkOrderSafetyStatus.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
+
+  Future<void> acknowledgeSafety({
+    required String tenantId,
+    required String workOrderId,
+    String? expectedSafetyHash,
+  }) async {
+    await _apiClient.authorizedRequest(
+      'POST',
+      '/api/v1/work-orders/$workOrderId/safety-acknowledgements',
+      tenantId: tenantId,
+      body: <String, dynamic>{
+        'isConfirmed': true,
+        'expectedSafetyHash': expectedSafetyHash,
+      },
+    );
+  }
+
+  Future<MobileWorkOrder> startWork({
+    required String tenantId,
+    required String workOrderId,
+    required int expectedVersion,
+  }) async {
+    final res = await _apiClient.authorizedRequest(
+      'POST',
+      '/api/v1/work-orders/$workOrderId/start',
+      tenantId: tenantId,
+      body: <String, dynamic>{'expectedVersion': expectedVersion},
+    );
+    return MobileWorkOrder.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<MobileWorkOrder> putOnHold({
+    required String tenantId,
+    required String workOrderId,
+    required int expectedVersion,
+    required String reason,
+  }) async {
+    final res = await _apiClient.authorizedRequest(
+      'POST',
+      '/api/v1/work-orders/$workOrderId/hold',
+      tenantId: tenantId,
+      body: <String, dynamic>{'expectedVersion': expectedVersion, 'reason': reason},
+    );
+    return MobileWorkOrder.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<MobileWorkOrder> resumeWork({
+    required String tenantId,
+    required String workOrderId,
+    required int expectedVersion,
+  }) async {
+    final res = await _apiClient.authorizedRequest(
+      'POST',
+      '/api/v1/work-orders/$workOrderId/resume',
+      tenantId: tenantId,
+      body: <String, dynamic>{'expectedVersion': expectedVersion},
+    );
+    return MobileWorkOrder.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<WorkOrderChecklistItemState> upsertChecklistItem({
+    required String tenantId,
+    required String workOrderId,
+    required String checklistItemKey,
+    required bool isCompleted,
+    String? responseValue,
+    int? expectedVersion,
+  }) async {
+    final res = await _apiClient.authorizedRequest(
+      'PUT',
+      '/api/v1/work-orders/$workOrderId/checklist/items',
+      tenantId: tenantId,
+      body: <String, dynamic>{
+        'checklistItemKey': checklistItemKey,
+        'isCompleted': isCompleted,
+        'responseValue': responseValue,
+        'expectedVersion': expectedVersion,
+      },
+    );
+    return WorkOrderChecklistItemState.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<MobileWorkOrder> submitResolution({
+    required String tenantId,
+    required String workOrderId,
+    required String resolutionSummary,
+    required int laborMinutes,
+    required double laborCost,
+    required double partsCost,
+    required int expectedVersion,
+  }) async {
+    final res = await _apiClient.authorizedRequest(
+      'POST',
+      '/api/v1/work-orders/$workOrderId/complete',
+      tenantId: tenantId,
+      body: <String, dynamic>{
+        'resolutionSummary': resolutionSummary,
+        'laborMinutes': laborMinutes,
+        'laborCost': laborCost,
+        'partsCost': partsCost,
+        'expectedVersion': expectedVersion,
+      },
+    );
+    return MobileWorkOrder.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
 }
