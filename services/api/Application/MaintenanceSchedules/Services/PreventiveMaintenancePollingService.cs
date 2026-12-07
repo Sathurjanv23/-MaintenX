@@ -73,7 +73,7 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
                     "pm-worker",
                     "Preventive Maintenance Worker",
                     MaintenanceSystemActors.PreventiveMaintenanceWorkerId,
-                    Guid.Empty,
+                    MaintenanceSystemActors.PreventiveMaintenanceWorkerId,
                     TenantMembershipRole.Owner,
                     TenantMembershipStatus.Active,
                     now));
@@ -203,7 +203,7 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
             var accessor = (TenantContextAccessor)scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
             accessor.SetContext(new TenantContext(
                 tenantId, "pm-worker", "Preventive Maintenance Worker",
-                MaintenanceSystemActors.PreventiveMaintenanceWorkerId, Guid.Empty,
+                MaintenanceSystemActors.PreventiveMaintenanceWorkerId, MaintenanceSystemActors.PreventiveMaintenanceWorkerId,
                 TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
 
             var db = scope.ServiceProvider.GetRequiredService<MaintenXDbContext>();
