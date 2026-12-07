@@ -1,31 +1,59 @@
 namespace MaintenX.Worker;
 
+using MaintenX.Api.Application.MaintenanceSchedules.Services;
+
 public sealed class Worker : BackgroundService
 {
+    private readonly IPreventiveMaintenancePollingDispatcher _dispatcher;
+    private readonly PreventiveMaintenancePollingOptions _options;
     private readonly ILogger<Worker> _logger;
 
-    public Worker(ILogger<Worker> logger)
+    public Worker(
+        IPreventiveMaintenancePollingDispatcher dispatcher,
+        PreventiveMaintenancePollingOptions options,
+        ILogger<Worker> logger)
     {
-        _logger = logger;
+        _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("MaintenX Background Worker service initialized. Awaiting scheduled tasks and jobs...");
+        _logger.LogInformation("MaintenX Preventive Maintenance Worker initialized (interval={IntervalSeconds}s, batchSize={BatchSize}).",
+            _options.PollIntervalSeconds, _options.BatchSize);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                // Heartbeat check for worker subsystem
-                _logger.LogDebug("MaintenX Background Worker heartbeat pulse at: {Time}", DateTimeOffset.UtcNow);
-                await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+                var result = await _dispatcher.PollAndDispatchOnceAsync(stoppingToken);
+                if (result.DiscoveredSchedules > 0 || result.GeneratedWorkOrders > 0 || result.FailedSchedules > 0)
+                {
+                    _logger.LogInformation(
+                        "PM polling cycle complete: discovered={Discovered}, processed={Processed}, generated={Generated}, skippedLock={SkippedLock}, failed={Failed}.",
+                        result.DiscoveredSchedules, result.ProcessedSchedules, result.GeneratedWorkOrders, result.SkippedDueToLock, result.FailedSchedules);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                _logger.LogInformation("MaintenX Background Worker cancellation requested. Shutting down gracefully.");
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception during PM polling cycle.");
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
                 break;
             }
         }
+
+        _logger.LogInformation("MaintenX Preventive Maintenance Worker stopped.");
     }
 }
