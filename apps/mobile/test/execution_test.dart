@@ -175,6 +175,8 @@ void main() {
     expect(find.text('Ready'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'Completed inspection');
+    await tester.ensureVisible(find.text('Submit Resolution'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Submit Resolution'));
     await tester.pumpAndSettle();
     expect(find.text('PendingVerification'), findsOneWidget);
