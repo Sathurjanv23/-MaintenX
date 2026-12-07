@@ -121,6 +121,8 @@ public sealed class WorkerPollingCoordinationIntegrationTests : IAsyncLifetime
         var d2 = sp2.GetRequiredService<IPreventiveMaintenancePollingDispatcher>();
 
         var results = await Task.WhenAll(d1.PollAndDispatchOnceAsync(), d2.PollAndDispatchOnceAsync());
+        Assert.Equal(0, results.Sum(r => r.FailedSchedules));
+        Assert.True(results.Sum(r => r.DiscoveredSchedules) >= 2);
         Assert.Equal(2, results.Sum(r => r.GeneratedWorkOrders));
 
         using var verifyDb = CreateDbContext();

@@ -224,20 +224,8 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
 
     private static async Task<bool> TryAcquireAdvisoryLockAsync(MaintenXDbContext db, long lockKey, CancellationToken ct)
     {
-        var conn = db.Database.GetDbConnection();
-        if (conn.State != ConnectionState.Open)
-        {
-            await conn.OpenAsync(ct);
-        }
-
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT pg_try_advisory_xact_lock(@p0)";
-        var param = cmd.CreateParameter();
-        param.ParameterName = "@p0";
-        param.Value = lockKey;
-        cmd.Parameters.Add(param);
-
-        var scalar = await cmd.ExecuteScalarAsync(ct);
-        return scalar is bool b && b;
+        return await db.Database
+            .SqlQueryRaw<bool>("SELECT pg_try_advisory_xact_lock({0}) AS \"Value\"", lockKey)
+            .SingleAsync(ct);
     }
 }
