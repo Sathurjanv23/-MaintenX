@@ -220,12 +220,12 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
         }
     }
 
-    private static long ComputeScheduleLockKey(Guid tenantId, Guid scheduleId) =>
+    internal static long ComputeScheduleLockKey(Guid tenantId, Guid scheduleId) =>
         BitConverter.ToInt64(tenantId.ToByteArray(), 0) ^
         BitConverter.ToInt64(scheduleId.ToByteArray(), 0) ^
         0x504D574F524B4552L;
 
-    private static async Task<bool> TryAcquireAdvisoryLockAsync(MaintenXDbContext db, long lockKey, CancellationToken ct)
+    internal static async Task<bool> TryAcquireAdvisoryLockAsync(MaintenXDbContext db, long lockKey, CancellationToken ct)
     {
         return await db.Database
             .SqlQueryRaw<bool>("SELECT pg_try_advisory_xact_lock({0}) AS \"Value\"", lockKey)
