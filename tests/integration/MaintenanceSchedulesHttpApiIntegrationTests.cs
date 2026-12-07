@@ -132,13 +132,13 @@ public sealed class MaintenanceSchedulesHttpApiIntegrationTests : IAsyncLifetime
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
 
-        var site1 = await PostJson<SiteResponse>(client, "/api/v1/facilities/sites", ownerToken, tenantId, new CreateSiteRequest("S1", "Site 1"), HttpStatusCode.Created);
-        var site2 = await PostJson<SiteResponse>(client, "/api/v1/facilities/sites", ownerToken, tenantId, new CreateSiteRequest("S2", "Site 2"), HttpStatusCode.Created);
+        var site1 = await PostJson<SiteResponse>(client, "/api/v1/sites", ownerToken, tenantId, new CreateSiteRequest("S1", "Site 1"), HttpStatusCode.Created);
+        var site2 = await PostJson<SiteResponse>(client, "/api/v1/sites", ownerToken, tenantId, new CreateSiteRequest("S2", "Site 2"), HttpStatusCode.Created);
 
         // Grant member access to Site 1 only
         await PostJson<object>(client, "/api/v1/site-assignments", ownerToken, tenantId, new { membershipId = memberMemId, siteId = site1.Id }, HttpStatusCode.Created);
 
-        var cat = await PostJson<AssetCategoryResponse>(client, "/api/v1/assets/categories", ownerToken, tenantId, new CreateAssetCategoryRequest("PUMP", "Pumps"), HttpStatusCode.Created);
+        var cat = await PostJson<AssetCategoryResponse>(client, "/api/v1/asset-categories", ownerToken, tenantId, new CreateAssetCategoryRequest("PUMP", "Pumps"), HttpStatusCode.Created);
         var asset1 = await PostJson<AssetResponse>(client, "/api/v1/assets", ownerToken, tenantId, new CreateAssetRequest(cat.Id, "PMP-1", "Pump 1", site1.Id), HttpStatusCode.Created);
 
         var checklist = await PostJson<MaintenanceChecklistResponse>(client, "/api/v1/maintenance-checklists", ownerToken, tenantId,
