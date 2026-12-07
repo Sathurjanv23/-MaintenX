@@ -141,6 +141,11 @@ public class MaintenXDbContext : DbContext
     public DbSet<WorkOrderSafetyAcknowledgement> WorkOrderSafetyAcknowledgements => Set<WorkOrderSafetyAcknowledgement>();
 
     /// <summary>
+    /// Durable idempotency receipts for mobile offline sync operations.
+    /// </summary>
+    public DbSet<MobileSyncOperationReceipt> MobileSyncOperationReceipts => Set<MobileSyncOperationReceipt>();
+
+    /// <summary>
     /// Tenant-scoped preventive maintenance schedules database set.
     /// </summary>
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
