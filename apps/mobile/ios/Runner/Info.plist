@@ -38,5 +38,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>MaintenX Field uses the camera to scan equipment QR/barcodes and capture maintenance photo evidence.</string>
 </dict>
 </plist>

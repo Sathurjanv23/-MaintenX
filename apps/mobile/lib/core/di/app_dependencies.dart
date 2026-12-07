@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../storage/secure_token_storage.dart';
+import '../../features/assets/asset_repository.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/workorders/work_order_repository.dart';
 
@@ -30,6 +31,7 @@ class AppDependencies {
     );
     authController = controller;
     workOrderRepository = WorkOrderRepository(apiClient: apiClient);
+    assetRepository = AssetRepository(apiClient: apiClient);
   }
 
   final String apiBaseUrl;
@@ -38,4 +40,5 @@ class AppDependencies {
   late final MaintenXApiClient apiClient;
   late final AuthController authController;
   late final WorkOrderRepository workOrderRepository;
+  late final AssetRepository assetRepository;
 }

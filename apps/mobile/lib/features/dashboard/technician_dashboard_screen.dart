@@ -3,6 +3,8 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state_view.dart';
 import '../../shared/widgets/offline_banner.dart';
 import '../../shared/widgets/status_badge.dart';
+import '../assets/asset_repository.dart';
+import '../assets/asset_scanner_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
 import '../workorders/work_order_detail_screen.dart';
@@ -14,10 +16,12 @@ class TechnicianDashboardScreen extends StatefulWidget {
     super.key,
     required this.authController,
     required this.workOrderRepository,
+    this.assetRepository,
   });
 
   final AuthController authController;
   final WorkOrderRepository workOrderRepository;
+  final AssetRepository? assetRepository;
 
   @override
   State<TechnicianDashboardScreen> createState() => _TechnicianDashboardScreenState();
@@ -126,6 +130,21 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           ],
         ),
         actions: <Widget>[
+          if (widget.assetRepository != null && ws != null)
+            IconButton(
+              tooltip: 'Scan Asset Tag',
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AssetScannerScreen(
+                      tenantId: ws.tenantId,
+                      assetRepository: widget.assetRepository!,
+                    ),
+                  ),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Switch Workspace',
             icon: const Icon(Icons.swap_horiz_rounded),
