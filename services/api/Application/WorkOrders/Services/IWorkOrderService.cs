@@ -20,4 +20,6 @@ public interface IWorkOrderService
     Task<WorkOrderOperationResult<WorkOrderResponse>> CancelWorkOrderAsync(Guid workOrderId, WorkOrderReasonRequest request, string? correlationId = null, CancellationToken ct = default);
     Task<WorkOrderOperationResult<PagedResult<WorkOrderHistoryResponse>>> ListWorkOrderHistoryAsync(Guid workOrderId, int page = 1, int pageSize = 25, CancellationToken ct = default);
     Task<WorkOrderOperationResult<WorkOrderResponse>> CreateFromMaintenanceScheduleAsync(CreatePreventiveWorkOrderCommand command, CancellationToken ct = default);
+    Task<WorkOrderOperationResult<WorkOrderChecklistResponse>> GetWorkOrderChecklistAsync(Guid workOrderId, CancellationToken ct = default);
+    Task<WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>> UpsertWorkOrderChecklistItemAsync(Guid workOrderId, UpdateWorkOrderChecklistItemRequest request, string? correlationId = null, CancellationToken ct = default);
 }

@@ -490,17 +490,212 @@ public sealed class WorkOrderService : IWorkOrderService
         ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.Resumed, "WorkOrderResumed",
             (wo, _, now) => { wo.ResumeWork(now); return null; }, correlationId, ct);
 
-    public Task<WorkOrderOperationResult<WorkOrderResponse>> SubmitResolutionAsync(
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> SubmitResolutionAsync(
         Guid workOrderId,
         SubmitWorkOrderResolutionRequest request,
         string? correlationId = null,
-        CancellationToken ct = default) =>
-        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.ResolutionSubmitted, "WorkOrderResolutionSubmitted",
-            (wo, _, now) =>
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersComplete, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+            var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
+            if (!isManager && wo.AssignedToUserId != ctx.UserId)
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            var snapshot = WorkOrderChecklistSnapshotParser.Parse(wo.ChecklistSnapshotJson);
+            if (snapshot is not null)
             {
-                wo.SubmitResolution(request.ResolutionSummary, request.LaborMinutes, request.LaborCost, request.PartsCost, now);
-                return request.ResolutionSummary;
-            }, correlationId, ct);
+                var requiredKeys = snapshot.Items.Where(i => i.IsRequired).Select(i => i.ItemKey).ToList();
+                if (requiredKeys.Count > 0)
+                {
+                    var completedKeys = await _dbContext.WorkOrderChecklistExecutions
+                        .AsNoTracking()
+                        .Where(e => e.TenantId == ctx.TenantId && e.WorkOrderId == wo.Id && e.IsCompleted)
+                        .Select(e => e.ChecklistItemKey)
+                        .ToListAsync(ct);
+
+                    var completedSet = new HashSet<string>(completedKeys, StringComparer.Ordinal);
+                    if (requiredKeys.Any(k => !completedSet.Contains(k)))
+                    {
+                        return WorkOrderOperationResult<WorkOrderResponse>.Validation(
+                            "All required checklist items must be completed before submitting resolution.",
+                            "REQUIRED_CHECKLIST_INCOMPLETE");
+                    }
+                }
+            }
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            wo.SubmitResolution(request.ResolutionSummary, request.LaborMinutes, request.LaborCost, request.PartsCost, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.ResolutionSubmitted,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, request.ResolutionSummary, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderResolutionSubmitted", prevStatus.ToString(), wo.Status.ToString(),
+                $"WorkOrderResolutionSubmitted on {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderChecklistResponse>> GetWorkOrderChecklistAsync(
+        Guid workOrderId,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderChecklistResponse>(PermissionCatalog.Tenant.WorkOrdersRead, ct);
+        if (!allowed) return err!;
+
+        var wo = await _dbContext.WorkOrders.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.TenantId == ctx!.TenantId && w.Id == workOrderId, ct);
+        if (wo is null) return WorkOrderOperationResult<WorkOrderChecklistResponse>.NotFound("Work order was not found.");
+
+        if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+            return WorkOrderOperationResult<WorkOrderChecklistResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+        var snapshot = WorkOrderChecklistSnapshotParser.Parse(wo.ChecklistSnapshotJson);
+        if (snapshot is null)
+        {
+            return WorkOrderOperationResult<WorkOrderChecklistResponse>.Ok(
+                new WorkOrderChecklistResponse(wo.Id, null, null, 0, wo.SafetyGuidelines, false, true, Array.Empty<WorkOrderChecklistItemStateResponse>()));
+        }
+
+        var executions = await _dbContext.WorkOrderChecklistExecutions.AsNoTracking()
+            .Where(e => e.TenantId == ctx.TenantId && e.WorkOrderId == wo.Id)
+            .ToDictionaryAsync(e => e.ChecklistItemKey, StringComparer.Ordinal, ct);
+
+        var items = snapshot.Items
+            .OrderBy(i => i.SortOrder)
+            .Select(i =>
+            {
+                executions.TryGetValue(i.ItemKey, out var exec);
+                return new WorkOrderChecklistItemStateResponse(
+                    i.ItemKey,
+                    i.SortOrder,
+                    i.Title,
+                    i.Instructions,
+                    i.IsRequired,
+                    exec?.IsCompleted ?? false,
+                    exec?.ResponseValue,
+                    exec?.CompletedByUserId,
+                    exec?.CompletedAtUtc,
+                    exec?.Version);
+            })
+            .ToArray();
+
+        var allRequiredCompleted = items.Where(i => i.IsRequired).All(i => i.IsCompleted);
+
+        return WorkOrderOperationResult<WorkOrderChecklistResponse>.Ok(new WorkOrderChecklistResponse(
+            wo.Id,
+            snapshot.ChecklistId,
+            snapshot.ChecklistName,
+            snapshot.SnapshotVersion,
+            snapshot.SafetyGuidelines ?? wo.SafetyGuidelines,
+            true,
+            allRequiredCompleted,
+            items));
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>> UpsertWorkOrderChecklistItemAsync(
+        Guid workOrderId,
+        UpdateWorkOrderChecklistItemRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.ChecklistItemKey))
+            return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Validation("ChecklistItemKey is required.");
+
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderChecklistItemStateResponse>(PermissionCatalog.Tenant.WorkOrdersComplete, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.AsNoTracking()
+                .FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.NotFound("Work order was not found.");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+            var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
+            if (!isManager && wo.AssignedToUserId != ctx.UserId)
+                return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            if (wo.Status is WorkOrderStatus.Closed or WorkOrderStatus.Cancelled or WorkOrderStatus.PendingVerification)
+                return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Conflict("Checklist items cannot be modified in the current work order status.", "INVALID_LIFECYCLE_STATE");
+
+            var snapshot = WorkOrderChecklistSnapshotParser.Parse(wo.ChecklistSnapshotJson);
+            if (snapshot is null)
+                return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Validation("This work order does not have a checklist snapshot.", "NO_CHECKLIST_SNAPSHOT");
+
+            var normalizedKey = request.ChecklistItemKey.Trim();
+            var snapshotItem = snapshot.Items.FirstOrDefault(i => string.Equals(i.ItemKey, normalizedKey, StringComparison.Ordinal));
+            if (snapshotItem is null)
+                return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Validation("Checklist item was not found in this work order's snapshot.", "UNKNOWN_CHECKLIST_ITEM");
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var existing = await _dbContext.WorkOrderChecklistExecutions
+                .FirstOrDefaultAsync(e => e.TenantId == ctx.TenantId && e.WorkOrderId == wo.Id && e.ChecklistItemKey == normalizedKey, ct);
+
+            if (existing is null)
+            {
+                if (request.ExpectedVersion.HasValue && request.ExpectedVersion.Value != 0)
+                    return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Conflict("Checklist item was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+                existing = WorkOrderChecklistExecution.Create(
+                    ctx.TenantId,
+                    wo.Id,
+                    snapshotItem.ItemKey,
+                    snapshot.SnapshotVersion,
+                    snapshotItem.IsRequired,
+                    request.IsCompleted,
+                    request.ResponseValue,
+                    ctx.UserId,
+                    now);
+                _dbContext.WorkOrderChecklistExecutions.Add(existing);
+            }
+            else
+            {
+                if (request.ExpectedVersion.HasValue && existing.Version != request.ExpectedVersion.Value)
+                    return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Conflict("Checklist item was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+                existing.UpdateExecution(request.IsCompleted, request.ResponseValue, ctx.UserId, now);
+            }
+
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderChecklistItemUpdated",
+                wo.Status.ToString(), wo.Status.ToString(),
+                $"Updated checklist item {snapshotItem.ItemKey} (completed={existing.IsCompleted}) on {wo.ReferenceNumber}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+
+            return WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>.Ok(new WorkOrderChecklistItemStateResponse(
+                snapshotItem.ItemKey,
+                snapshotItem.SortOrder,
+                snapshotItem.Title,
+                snapshotItem.Instructions,
+                snapshotItem.IsRequired,
+                existing.IsCompleted,
+                existing.ResponseValue,
+                existing.CompletedByUserId,
+                existing.CompletedAtUtc,
+                existing.Version));
+        }, ct);
+    }
 
     public async Task<WorkOrderOperationResult<WorkOrderResponse>> VerifyAndCloseAsync(
         Guid workOrderId,

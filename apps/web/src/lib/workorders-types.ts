@@ -120,3 +120,34 @@ export interface WorkOrderHistoryResponse {
   resultingVersion: number;
   correlationId: string | null;
 }
+
+export interface WorkOrderChecklistItemStateResponse {
+  checklistItemKey: string;
+  sortOrder: number;
+  title: string;
+  instructions: string | null;
+  isRequired: boolean;
+  isCompleted: boolean;
+  responseValue: string | null;
+  completedByUserId: string | null;
+  completedAtUtc: string | null;
+  version: number | null;
+}
+
+export interface WorkOrderChecklistResponse {
+  workOrderId: string;
+  checklistId: string | null;
+  checklistName: string | null;
+  snapshotVersion: number;
+  safetyGuidelines: string | null;
+  hasChecklist: boolean;
+  allRequiredCompleted: boolean;
+  items: WorkOrderChecklistItemStateResponse[];
+}
+
+export interface UpdateWorkOrderChecklistItemRequest {
+  checklistItemKey: string;
+  isCompleted: boolean;
+  responseValue?: string | null;
+  expectedVersion?: number | null;
+}

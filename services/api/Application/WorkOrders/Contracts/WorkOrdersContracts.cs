@@ -173,3 +173,31 @@ public sealed record WorkOrderOperationResult<T>(
     public static WorkOrderOperationResult<T> NotFound(string message, string code = "NOT_FOUND") => new(false, default, WorkOrderOperationErrorKind.NotFound, code, message);
     public static WorkOrderOperationResult<T> Conflict(string message, string code = "CONFLICT") => new(false, default, WorkOrderOperationErrorKind.Conflict, code, message);
 }
+
+public sealed record WorkOrderChecklistItemStateResponse(
+    string ChecklistItemKey,
+    int SortOrder,
+    string Title,
+    string? Instructions,
+    bool IsRequired,
+    bool IsCompleted,
+    string? ResponseValue,
+    Guid? CompletedByUserId,
+    DateTime? CompletedAtUtc,
+    long? Version);
+
+public sealed record WorkOrderChecklistResponse(
+    Guid WorkOrderId,
+    Guid? ChecklistId,
+    string? ChecklistName,
+    long SnapshotVersion,
+    string? SafetyGuidelines,
+    bool HasChecklist,
+    bool AllRequiredCompleted,
+    IReadOnlyList<WorkOrderChecklistItemStateResponse> Items);
+
+public sealed record UpdateWorkOrderChecklistItemRequest(
+    string ChecklistItemKey,
+    bool IsCompleted,
+    string? ResponseValue = null,
+    long? ExpectedVersion = null);
