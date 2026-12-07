@@ -2,11 +2,19 @@ namespace MaintenX.Api.Application.MaintenanceSchedules;
 
 using MaintenX.Api.Application.MaintenanceSchedules.Services;
 using MaintenX.Api.Application.WorkOrders.Services;
+using MaintenX.Api.Common.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 public static class MaintenanceSchedulesServiceExtensions
 {
+    public static IServiceCollection AddMaintenanceSchedulesModule(this IServiceCollection services)
+    {
+        services.AddMaintenanceSchedulesCore();
+        services.AddSingleton<IModule, MaintenanceSchedulesModule>();
+        return services;
+    }
+
     public static IServiceCollection AddMaintenanceSchedulesCore(this IServiceCollection services)
     {
         services.TryAddScoped<ISiteAccessEvaluator, SiteAccessEvaluator>();
