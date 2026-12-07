@@ -22,7 +22,8 @@ public sealed record PollingCycleResult(
     int ProcessedSchedules,
     int GeneratedWorkOrders,
     int SkippedDueToLock,
-    int FailedSchedules);
+    int FailedSchedules,
+    IReadOnlyList<string>? Errors = null);
 
 public interface IPreventiveMaintenancePollingDispatcher
 {
@@ -57,6 +58,7 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
         var generated = 0;
         var skippedLock = 0;
         var failed = 0;
+        var errors = new List<string>();
 
         foreach (var (tenantId, scheduleId) in candidates)
         {
@@ -109,12 +111,13 @@ public sealed class PreventiveMaintenancePollingDispatcher : IPreventiveMaintena
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
+                errors.Add($"{scheduleId}: {ex.Message}");
                 _logger.LogError(ex, "Unhandled failure processing PM schedule {ScheduleId} for Tenant {TenantId}.", scheduleId, tenantId);
                 await RecordUnhandledFailureAsync(tenantId, scheduleId, ex.Message, now, ct);
             }
         }
 
-        return new PollingCycleResult(candidates.Count, processed, generated, skippedLock, failed);
+        return new PollingCycleResult(candidates.Count, processed, generated, skippedLock, failed, errors);
     }
 
     private async Task<List<(Guid TenantId, Guid ScheduleId)>> DiscoverDueCandidatesAsync(DateTime now, CancellationToken ct)

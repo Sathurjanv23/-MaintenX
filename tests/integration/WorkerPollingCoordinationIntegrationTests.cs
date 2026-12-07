@@ -121,7 +121,8 @@ public sealed class WorkerPollingCoordinationIntegrationTests : IAsyncLifetime
         var d2 = sp2.GetRequiredService<IPreventiveMaintenancePollingDispatcher>();
 
         var results = await Task.WhenAll(d1.PollAndDispatchOnceAsync(), d2.PollAndDispatchOnceAsync());
-        Assert.Equal(0, results.Sum(r => r.FailedSchedules));
+        var allErrors = string.Join(" | ", results.Where(r => r.Errors is not null).SelectMany(r => r.Errors!));
+        Assert.True(results.Sum(r => r.FailedSchedules) == 0, $"Worker errors: {allErrors}");
         Assert.True(results.Sum(r => r.DiscoveredSchedules) >= 2);
         Assert.Equal(2, results.Sum(r => r.GeneratedWorkOrders));
 
