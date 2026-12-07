@@ -153,6 +153,15 @@ public sealed class WorkerPollingCoordinationIntegrationTests : IAsyncLifetime
         Assert.True(res.IsSuccess, res.ErrorMessage);
     }
 
+    private sealed class ThrowingPermissionEvaluator : ITenantPermissionEvaluator
+    {
+        public Task<PermissionEvaluationResult> EvaluateAsync(
+            PermissionKey? permission,
+            Guid? expectedTenantId = null,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Worker must not invoke user ITenantPermissionEvaluator.");
+    }
+
     private ServiceProvider BuildWorkerProvider()
     {
         var services = new ServiceCollection();
@@ -160,8 +169,7 @@ public sealed class WorkerPollingCoordinationIntegrationTests : IAsyncLifetime
         services.AddSingleton(TimeProvider.System);
         services.AddMaintenXTenancy();
         services.AddDbContext<MaintenXDbContext>(opt => opt.UseNpgsql(_isolatedConnectionString));
-        services.AddScoped<ITenantPermissionEvaluator>(_ =>
-            throw new InvalidOperationException("Worker must not invoke user ITenantPermissionEvaluator."));
+        services.AddScoped<ITenantPermissionEvaluator, ThrowingPermissionEvaluator>();
         services.AddWorkOrdersModule();
         services.AddMaintenanceSchedulesCore();
         return services.BuildServiceProvider();
