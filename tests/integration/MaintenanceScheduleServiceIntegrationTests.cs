@@ -119,12 +119,12 @@ public sealed class MaintenanceScheduleServiceIntegrationTests : IAsyncLifetime
 
         var s1 = await ownerSchedSvc.CreateScheduleAsync(new CreateMaintenanceScheduleRequest(
             "PM-S1", "Site 1 Monthly", "Inspect", MaintenanceRecurrenceType.Calendar, site1.Id, now,
-            CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Monthly, dayOfMonth: 15)));
+            CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Monthly, DayOfMonth: 15)));
         Assert.True(s1.IsSuccess, s1.ErrorMessage);
 
         var s2 = await ownerSchedSvc.CreateScheduleAsync(new CreateMaintenanceScheduleRequest(
             "PM-S2", "Site 2 Weekly", "Inspect", MaintenanceRecurrenceType.Calendar, site2.Id, now,
-            CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Weekly, daysOfWeekMask: CalendarRecurrenceRule.BuildDaysOfWeekMask([DayOfWeek.Monday]))));
+            CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Weekly, DaysOfWeekMask: CalendarRecurrenceRule.BuildDaysOfWeekMask([DayOfWeek.Monday]))));
         Assert.True(s2.IsSuccess, s2.ErrorMessage);
 
         var preview = await ownerSchedSvc.PreviewUpcomingAsync(s1.Data!.Id, 3);
