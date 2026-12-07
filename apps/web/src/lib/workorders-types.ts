@@ -151,3 +151,26 @@ export interface UpdateWorkOrderChecklistItemRequest {
   responseValue?: string | null;
   expectedVersion?: number | null;
 }
+
+export interface AcknowledgeWorkOrderSafetyRequest {
+  isConfirmed: boolean;
+  expectedSafetyHash?: string | null;
+}
+
+export interface WorkOrderSafetyAcknowledgementResponse {
+  id: string;
+  workOrderId: string;
+  technicianUserId: string;
+  safetySnapshotHash: string;
+  isConfirmed: boolean;
+  acknowledgedAtUtc: string;
+}
+
+export interface WorkOrderSafetyStatusResponse {
+  workOrderId: string;
+  requiresAcknowledgement: boolean;
+  safetyGuidelines: string | null;
+  safetySnapshotHash: string | null;
+  currentUserAcknowledged: boolean;
+  acknowledgements: WorkOrderSafetyAcknowledgementResponse[];
+}

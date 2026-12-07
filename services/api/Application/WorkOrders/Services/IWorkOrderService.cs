@@ -22,4 +22,6 @@ public interface IWorkOrderService
     Task<WorkOrderOperationResult<WorkOrderResponse>> CreateFromMaintenanceScheduleAsync(CreatePreventiveWorkOrderCommand command, CancellationToken ct = default);
     Task<WorkOrderOperationResult<WorkOrderChecklistResponse>> GetWorkOrderChecklistAsync(Guid workOrderId, CancellationToken ct = default);
     Task<WorkOrderOperationResult<WorkOrderChecklistItemStateResponse>> UpsertWorkOrderChecklistItemAsync(Guid workOrderId, UpdateWorkOrderChecklistItemRequest request, string? correlationId = null, CancellationToken ct = default);
+    Task<WorkOrderOperationResult<WorkOrderSafetyStatusResponse>> GetWorkOrderSafetyStatusAsync(Guid workOrderId, CancellationToken ct = default);
+    Task<WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>> AcknowledgeSafetyAsync(Guid workOrderId, AcknowledgeWorkOrderSafetyRequest request, string? correlationId = null, CancellationToken ct = default);
 }

@@ -25,6 +25,7 @@ import type {
   WarrantyStatus,
 } from "./assets-types";
 import type {
+  AcknowledgeWorkOrderSafetyRequest,
   AssignWorkOrderRequest,
   CreateWorkOrderRequest,
   SubmitWorkOrderResolutionRequest,
@@ -37,6 +38,8 @@ import type {
   WorkOrderHistoryResponse,
   WorkOrderPriority,
   WorkOrderResponse,
+  WorkOrderSafetyAcknowledgementResponse,
+  WorkOrderSafetyStatusResponse,
   WorkOrderStatus,
 } from "./workorders-types";
 import type {
@@ -602,6 +605,26 @@ export class ApiClient {
     return this.request<WorkOrderChecklistItemStateResponse>(
       `/api/v1/work-orders/${workOrderId}/checklist/items`,
       { method: "PUT", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async getWorkOrderSafetyStatus(tenantId: string, workOrderId: string): Promise<WorkOrderSafetyStatusResponse> {
+    return this.request<WorkOrderSafetyStatusResponse>(
+      `/api/v1/work-orders/${workOrderId}/safety-acknowledgements`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async acknowledgeWorkOrderSafety(
+    tenantId: string,
+    workOrderId: string,
+    payload: AcknowledgeWorkOrderSafetyRequest
+  ): Promise<WorkOrderSafetyAcknowledgementResponse> {
+    return this.request<WorkOrderSafetyAcknowledgementResponse>(
+      `/api/v1/work-orders/${workOrderId}/safety-acknowledgements`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
       { authenticated: true }
     );
   }

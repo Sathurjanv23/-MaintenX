@@ -10,6 +10,7 @@ import type {
   WorkOrderChecklistResponse,
   WorkOrderHistoryResponse,
   WorkOrderResponse,
+  WorkOrderSafetyStatusResponse,
 } from "@/lib/workorders-types";
 
 export default function WorkOrderDetailPage() {
@@ -25,6 +26,7 @@ export default function WorkOrderDetailPage() {
 
   const [workOrder, setWorkOrder] = useState<WorkOrderResponse | null>(null);
   const [checklist, setChecklist] = useState<WorkOrderChecklistResponse | null>(null);
+  const [safetyStatus, setSafetyStatus] = useState<WorkOrderSafetyStatusResponse | null>(null);
   const [history, setHistory] = useState<WorkOrderHistoryResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,17 +43,20 @@ export default function WorkOrderDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [wo, hist, chk] = await Promise.all([
+      const [wo, hist, chk, saf] = await Promise.all([
         apiClient.getWorkOrder(tenantId, workOrderId),
         apiClient.getWorkOrderHistory(tenantId, workOrderId, 1, 50),
         apiClient.getWorkOrderChecklist(tenantId, workOrderId).catch(() => null),
+        apiClient.getWorkOrderSafetyStatus(tenantId, workOrderId).catch(() => null),
       ]);
       setWorkOrder(wo);
       setHistory(hist.items);
       setChecklist(chk);
+      setSafetyStatus(saf);
     } catch (err) {
       setWorkOrder(null);
       setChecklist(null);
+      setSafetyStatus(null);
       setHistory([]);
       setError(err instanceof ApiClientError ? err.message : "Failed to load work order.");
     } finally {
@@ -62,6 +67,7 @@ export default function WorkOrderDetailPage() {
   useEffect(() => {
     setWorkOrder(null);
     setChecklist(null);
+    setSafetyStatus(null);
     setHistory([]);
     if (tenantId && workOrderId) {
       void loadWorkOrder();
@@ -180,6 +186,45 @@ export default function WorkOrderDetailPage() {
                 >
                   Start Work
                 </button>
+              )}
+
+              {safetyStatus?.requiresAcknowledgement && tenantId && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                      Safety Guidelines
+                    </div>
+                    <p className="text-sm text-amber-100">{safetyStatus.safetyGuidelines}</p>
+                  </div>
+                  {safetyStatus.currentUserAcknowledged ? (
+                    <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                      Safety Acknowledged
+                    </span>
+                  ) : (
+                    canComplete &&
+                    workOrder.status !== "Closed" &&
+                    workOrder.status !== "Cancelled" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          try {
+                            await apiClient.acknowledgeWorkOrderSafety(tenantId, workOrder.id, {
+                              isConfirmed: true,
+                              expectedSafetyHash: safetyStatus.safetySnapshotHash,
+                            });
+                            await loadWorkOrder();
+                          } catch (err) {
+                            setError(err instanceof ApiClientError ? err.message : "Failed to acknowledge safety guidelines.");
+                          }
+                        }}
+                        className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                      >
+                        Acknowledge Safety Guidelines
+                      </button>
+                    )
+                  )}
+                </div>
               )}
 
               {checklist?.hasChecklist && tenantId && (
