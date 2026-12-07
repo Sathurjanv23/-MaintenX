@@ -37,6 +37,18 @@ import type {
   WorkOrderStatus,
 } from "./workorders-types";
 import type {
+  CreateMaintenanceChecklistRequest,
+  CreateMaintenanceScheduleRequest,
+  EquipmentMeterReadingResponse,
+  GenerateMaintenanceScheduleResponse,
+  MaintenanceChecklistResponse,
+  MaintenanceScheduleOccurrenceResponse,
+  MaintenanceScheduleResponse,
+  RecordMeterReadingRequest,
+  RecordMeterReadingResponse,
+  TechnicianTeamResponse,
+} from "./maintenance-schedules-types";
+import type {
   BuildingResponse,
   CreateBuildingRequest,
   CreateFacilityUnitRequest,
@@ -647,6 +659,209 @@ export class ApiClient {
     return this.request<WorkOrderResponse>(
       `/api/v1/work-orders/${workOrderId}/cancel`,
       { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion, reason }) },
+      { authenticated: true }
+    );
+  }
+
+  async getMaintenanceSchedules(
+    tenantId: string,
+    params?: {
+      siteId?: string;
+      assetId?: string;
+      status?: string;
+      recurrenceType?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ): Promise<PagedResult<MaintenanceScheduleResponse>> {
+    const searchParams = new URLSearchParams();
+    if (params?.siteId) searchParams.set("siteId", params.siteId);
+    if (params?.assetId) searchParams.set("assetId", params.assetId);
+    if (params?.status) searchParams.set("status", params.status);
+    if (params?.recurrenceType) searchParams.set("recurrenceType", params.recurrenceType);
+    if (params?.search) searchParams.set("search", params.search);
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
+    const query = searchParams.toString();
+    return this.request<PagedResult<MaintenanceScheduleResponse>>(
+      `/api/v1/maintenance-schedules${query ? `?${query}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getMaintenanceScheduleById(tenantId: string, scheduleId: string): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createMaintenanceSchedule(
+    tenantId: string,
+    payload: CreateMaintenanceScheduleRequest
+  ): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      "/api/v1/maintenance-schedules",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async activateMaintenanceSchedule(
+    tenantId: string,
+    scheduleId: string,
+    expectedVersion: number
+  ): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}/activate`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async pauseMaintenanceSchedule(
+    tenantId: string,
+    scheduleId: string,
+    expectedVersion: number
+  ): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}/pause`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async resumeMaintenanceSchedule(
+    tenantId: string,
+    scheduleId: string,
+    expectedVersion: number
+  ): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}/resume`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async archiveMaintenanceSchedule(
+    tenantId: string,
+    scheduleId: string,
+    expectedVersion: number
+  ): Promise<MaintenanceScheduleResponse> {
+    return this.request<MaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify({ expectedVersion }) },
+      { authenticated: true }
+    );
+  }
+
+  async getMaintenanceSchedulePreview(
+    tenantId: string,
+    scheduleId: string,
+    count = 10
+  ): Promise<string[]> {
+    return this.request<string[]>(
+      `/api/v1/maintenance-schedules/${scheduleId}/preview?count=${count}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getMaintenanceScheduleOccurrences(
+    tenantId: string,
+    scheduleId: string,
+    page = 1,
+    pageSize = 25
+  ): Promise<PagedResult<MaintenanceScheduleOccurrenceResponse>> {
+    return this.request<PagedResult<MaintenanceScheduleOccurrenceResponse>>(
+      `/api/v1/maintenance-schedules/${scheduleId}/occurrences?page=${page}&pageSize=${pageSize}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async generateMaintenanceScheduleNow(
+    tenantId: string,
+    scheduleId: string
+  ): Promise<GenerateMaintenanceScheduleResponse> {
+    return this.request<GenerateMaintenanceScheduleResponse>(
+      `/api/v1/maintenance-schedules/${scheduleId}/generate`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getMaintenanceChecklists(
+    tenantId: string,
+    params?: { includeArchived?: boolean; search?: string; page?: number; pageSize?: number }
+  ): Promise<PagedResult<MaintenanceChecklistResponse>> {
+    const searchParams = new URLSearchParams();
+    if (params?.includeArchived) searchParams.set("includeArchived", "true");
+    if (params?.search) searchParams.set("search", params.search);
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
+    const query = searchParams.toString();
+    return this.request<PagedResult<MaintenanceChecklistResponse>>(
+      `/api/v1/maintenance-checklists${query ? `?${query}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createMaintenanceChecklist(
+    tenantId: string,
+    payload: CreateMaintenanceChecklistRequest
+  ): Promise<MaintenanceChecklistResponse> {
+    return this.request<MaintenanceChecklistResponse>(
+      "/api/v1/maintenance-checklists",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async getTechnicianTeams(
+    tenantId: string,
+    params?: { siteId?: string; includeArchived?: boolean }
+  ): Promise<TechnicianTeamResponse[]> {
+    const searchParams = new URLSearchParams();
+    if (params?.siteId) searchParams.set("siteId", params.siteId);
+    if (params?.includeArchived) searchParams.set("includeArchived", "true");
+    const query = searchParams.toString();
+    return this.request<TechnicianTeamResponse[]>(
+      `/api/v1/technician-teams${query ? `?${query}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAssetMeterReadings(
+    tenantId: string,
+    assetId: string,
+    params?: { unit?: string; page?: number; pageSize?: number }
+  ): Promise<PagedResult<EquipmentMeterReadingResponse>> {
+    const searchParams = new URLSearchParams();
+    if (params?.unit) searchParams.set("unit", params.unit);
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
+    const query = searchParams.toString();
+    return this.request<PagedResult<EquipmentMeterReadingResponse>>(
+      `/api/v1/assets/${assetId}/meter-readings${query ? `?${query}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async recordAssetMeterReading(
+    tenantId: string,
+    assetId: string,
+    payload: RecordMeterReadingRequest
+  ): Promise<RecordMeterReadingResponse> {
+    return this.request<RecordMeterReadingResponse>(
+      `/api/v1/assets/${assetId}/meter-readings`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
       { authenticated: true }
     );
   }
