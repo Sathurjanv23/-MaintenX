@@ -2,6 +2,7 @@ using MaintenX.Api.Application.Assets;
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities;
+using MaintenX.Api.Application.MaintenanceSchedules;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.WorkOrders;
 using MaintenX.Api.Common.Errors;
@@ -43,6 +44,9 @@ builder.Services.AddAssetsModule();
 
 // 9. Reactive Work Order Management & Site Access Module
 builder.Services.AddWorkOrdersModule();
+
+// 10. Preventive Maintenance Scheduling & Meter Readings Module
+builder.Services.AddMaintenanceSchedulesModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
