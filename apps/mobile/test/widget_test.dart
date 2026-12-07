@@ -2,17 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maintenx_mobile/app/maintenx_app.dart';
 import 'package:maintenx_mobile/core/di/app_dependencies.dart';
+import 'package:maintenx_mobile/core/storage/secure_token_storage.dart';
 import 'package:maintenx_mobile/core/theme/app_theme.dart';
 import 'package:maintenx_mobile/shared/widgets/empty_state_view.dart';
 import 'package:maintenx_mobile/shared/widgets/offline_banner.dart';
 import 'package:maintenx_mobile/shared/widgets/status_badge.dart';
 
 void main() {
-  testWidgets('MaintenXApp renders shell splash screen with field architecture status', (WidgetTester tester) async {
-    await tester.pumpWidget(MaintenXApp(dependencies: AppDependencies()));
+  testWidgets('MaintenXApp renders SplashScreen while restoring session', (WidgetTester tester) async {
+    final deps = AppDependencies(tokenStorage: MemorySecureTokenStorage());
+    await tester.pumpWidget(MaintenXApp(dependencies: deps, autoRestoreSession: false));
 
     expect(find.text('MaintenX'), findsWidgets);
     expect(find.text('Field Architecture Ready'), findsOneWidget);
+  });
+
+  testWidgets('MaintenXApp routes to LoginScreen when no session is stored', (WidgetTester tester) async {
+    final deps = AppDependencies(tokenStorage: MemorySecureTokenStorage());
+    await tester.pumpWidget(MaintenXApp(dependencies: deps, autoRestoreSession: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in to MaintenX Field'), findsOneWidget);
   });
 
   testWidgets('Shared UI components render status, offline banner, and empty state', (WidgetTester tester) async {
