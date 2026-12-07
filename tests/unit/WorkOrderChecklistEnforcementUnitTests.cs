@@ -12,8 +12,11 @@ public sealed class WorkOrderChecklistEnforcementUnitTests
     public void SnapshotParser_ExtractsItemIdsAndLegacySortFallback()
     {
         var tenantId = Guid.NewGuid();
-        var checklist = MaintenanceChecklist.Create(tenantId, "HVAC PM", "Desc", "LOTO", DateTime.UtcNow);
-        checklist.ReplaceItems(
+        var checklist = MaintenanceChecklist.Create(
+            tenantId,
+            "HVAC PM",
+            "Desc",
+            "LOTO",
             [("Check belt", "Inspect tension", true), ("Wipe cabinet", null, false)],
             DateTime.UtcNow);
 
