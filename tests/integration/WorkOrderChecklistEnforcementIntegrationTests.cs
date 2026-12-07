@@ -164,6 +164,7 @@ public sealed class WorkOrderChecklistEnforcementIntegrationTests : IAsyncLifeti
         var woTech = new WorkOrderService(dbTech, evalTech, siteAccessTech, TimeProvider.System, NullLogger<WorkOrderService>.Instance);
 
         var pmWo = (await woTech.GetWorkOrderAsync(pmWoId)).Data!;
+        Assert.True((await woTech.AcknowledgeSafetyAsync(pmWo.Id, new AcknowledgeWorkOrderSafetyRequest(true))).IsSuccess);
         pmWo = (await woTech.StartWorkAsync(pmWo.Id, new WorkOrderActionVersionRequest(pmWo.Version))).Data!;
 
         // Completion blocked while required checklist item is incomplete

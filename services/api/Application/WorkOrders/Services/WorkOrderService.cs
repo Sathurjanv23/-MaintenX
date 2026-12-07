@@ -466,13 +466,62 @@ public sealed class WorkOrderService : IWorkOrderService
         }, ct);
     }
 
-    public Task<WorkOrderOperationResult<WorkOrderResponse>> StartWorkAsync(
+    public async Task<WorkOrderOperationResult<WorkOrderResponse>> StartWorkAsync(
         Guid workOrderId,
         WorkOrderActionVersionRequest request,
         string? correlationId = null,
-        CancellationToken ct = default) =>
-        ExecuteTechnicianActionAsync(workOrderId, request.ExpectedVersion, WorkOrderAction.Started, "WorkStarted",
-            (wo, actorId, now) => { wo.StartWork(actorId, now); return null; }, correlationId, ct);
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderResponse>(PermissionCatalog.Tenant.WorkOrdersComplete, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderResponse>.NotFound("Work order was not found.");
+            if (wo.Version != request.ExpectedVersion)
+                return WorkOrderOperationResult<WorkOrderResponse>.Conflict("Work order was modified concurrently.", "CONCURRENCY_CONFLICT");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+            var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
+            if (!isManager && wo.AssignedToUserId != ctx.UserId)
+                return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            if (!string.IsNullOrWhiteSpace(wo.SafetyGuidelines))
+            {
+                var currentHash = WorkOrderSafetyAcknowledgement.ComputeSafetySnapshotHash(wo.SafetyGuidelines);
+                var acknowledged = await _dbContext.WorkOrderSafetyAcknowledgements.AsNoTracking()
+                    .AnyAsync(a => a.TenantId == ctx.TenantId &&
+                                   a.WorkOrderId == wo.Id &&
+                                   a.TechnicianUserId == ctx.UserId &&
+                                   a.SafetySnapshotHash == currentHash &&
+                                   a.IsConfirmed, ct);
+                if (!acknowledged)
+                {
+                    return WorkOrderOperationResult<WorkOrderResponse>.Validation(
+                        "Safety guidelines must be acknowledged before starting work.",
+                        "SAFETY_ACKNOWLEDGEMENT_REQUIRED");
+                }
+            }
+
+            var prevStatus = wo.Status;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            wo.StartWork(ctx.UserId, now);
+
+            _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
+                ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Started,
+                prevStatus, wo.Status, wo.AssignedToUserId, wo.AssignedToUserId, null, now, wo.Version, correlationId));
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkStarted", prevStatus.ToString(), wo.Status.ToString(),
+                $"WorkStarted on {wo.ReferenceNumber} v{wo.Version}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+            var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
+            return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
+        }, ct);
+    }
 
     public Task<WorkOrderOperationResult<WorkOrderResponse>> PutOnHoldAsync(
         Guid workOrderId,
@@ -512,6 +561,23 @@ public sealed class WorkOrderService : IWorkOrderService
             var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
             if (!isManager && wo.AssignedToUserId != ctx.UserId)
                 return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            if (!string.IsNullOrWhiteSpace(wo.SafetyGuidelines))
+            {
+                var currentHash = WorkOrderSafetyAcknowledgement.ComputeSafetySnapshotHash(wo.SafetyGuidelines);
+                var acknowledged = await _dbContext.WorkOrderSafetyAcknowledgements.AsNoTracking()
+                    .AnyAsync(a => a.TenantId == ctx.TenantId &&
+                                   a.WorkOrderId == wo.Id &&
+                                   a.TechnicianUserId == ctx.UserId &&
+                                   a.SafetySnapshotHash == currentHash &&
+                                   a.IsConfirmed, ct);
+                if (!acknowledged)
+                {
+                    return WorkOrderOperationResult<WorkOrderResponse>.Validation(
+                        "Safety guidelines must be acknowledged before submitting work order resolution.",
+                        "SAFETY_ACKNOWLEDGEMENT_REQUIRED");
+                }
+            }
 
             var snapshot = WorkOrderChecklistSnapshotParser.Parse(wo.ChecklistSnapshotJson);
             if (snapshot is not null)
@@ -697,6 +763,108 @@ public sealed class WorkOrderService : IWorkOrderService
         }, ct);
     }
 
+    public async Task<WorkOrderOperationResult<WorkOrderSafetyStatusResponse>> GetWorkOrderSafetyStatusAsync(
+        Guid workOrderId,
+        CancellationToken ct = default)
+    {
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderSafetyStatusResponse>(PermissionCatalog.Tenant.WorkOrdersRead, ct);
+        if (!allowed) return err!;
+
+        var wo = await _dbContext.WorkOrders.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.TenantId == ctx!.TenantId && w.Id == workOrderId, ct);
+        if (wo is null) return WorkOrderOperationResult<WorkOrderSafetyStatusResponse>.NotFound("Work order was not found.");
+
+        if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx!.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+            return WorkOrderOperationResult<WorkOrderSafetyStatusResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+        var requires = !string.IsNullOrWhiteSpace(wo.SafetyGuidelines);
+        var hash = requires ? WorkOrderSafetyAcknowledgement.ComputeSafetySnapshotHash(wo.SafetyGuidelines) : null;
+
+        var acks = await _dbContext.WorkOrderSafetyAcknowledgements.AsNoTracking()
+            .Where(a => a.TenantId == ctx.TenantId && a.WorkOrderId == wo.Id)
+            .OrderByDescending(a => a.AcknowledgedAtUtc)
+            .Select(a => new WorkOrderSafetyAcknowledgementResponse(
+                a.Id, a.WorkOrderId, a.TechnicianUserId, a.SafetySnapshotHash, a.IsConfirmed, a.AcknowledgedAtUtc))
+            .ToListAsync(ct);
+
+        var currentAck = requires && acks.Any(a => a.TechnicianUserId == ctx.UserId && a.SafetySnapshotHash == hash && a.IsConfirmed);
+
+        return WorkOrderOperationResult<WorkOrderSafetyStatusResponse>.Ok(
+            new WorkOrderSafetyStatusResponse(wo.Id, requires, wo.SafetyGuidelines, hash, currentAck, acks));
+    }
+
+    public async Task<WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>> AcknowledgeSafetyAsync(
+        Guid workOrderId,
+        AcknowledgeWorkOrderSafetyRequest request,
+        string? correlationId = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!request.IsConfirmed)
+            return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Validation("Safety acknowledgement confirmation must be true.", "CONFIRMATION_REQUIRED");
+
+        var (allowed, ctx, err) = await AuthorizeAsync<WorkOrderSafetyAcknowledgementResponse>(PermissionCatalog.Tenant.WorkOrdersComplete, ct);
+        if (!allowed) return err!;
+
+        return await ExecuteMutationAsync(ctx!.TenantId, async () =>
+        {
+            var wo = await _dbContext.WorkOrders.AsNoTracking()
+                .FirstOrDefaultAsync(w => w.TenantId == ctx.TenantId && w.Id == workOrderId, ct);
+            if (wo is null) return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.NotFound("Work order was not found.");
+
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(ctx.TenantId, ctx.MembershipId, ctx.Role, wo.SiteId, ct))
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Forbidden("You do not have site access for this work order.", "SITE_ACCESS_DENIED");
+
+            var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
+            if (!isManager && wo.AssignedToUserId != ctx.UserId)
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Forbidden("Only the assigned technician or a manager can acknowledge safety instructions.", "NOT_ASSIGNED_TECHNICIAN");
+
+            if (wo.Status is WorkOrderStatus.Closed or WorkOrderStatus.Cancelled or WorkOrderStatus.PendingVerification)
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Conflict("Safety instructions cannot be acknowledged in the current work order status.", "INVALID_LIFECYCLE_STATE");
+
+            if (string.IsNullOrWhiteSpace(wo.SafetyGuidelines))
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Validation("This work order does not have safety guidelines.", "NO_SAFETY_GUIDELINES");
+
+            var currentHash = WorkOrderSafetyAcknowledgement.ComputeSafetySnapshotHash(wo.SafetyGuidelines);
+            if (!string.IsNullOrWhiteSpace(request.ExpectedSafetyHash) &&
+                !string.Equals(request.ExpectedSafetyHash.Trim(), currentHash, StringComparison.OrdinalIgnoreCase))
+            {
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Conflict(
+                    "Safety guidelines snapshot hash does not match the current work order instructions.",
+                    "STALE_SAFETY_SNAPSHOT");
+            }
+
+            var existing = await _dbContext.WorkOrderSafetyAcknowledgements.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.TenantId == ctx.TenantId &&
+                                          a.WorkOrderId == wo.Id &&
+                                          a.TechnicianUserId == ctx.UserId &&
+                                          a.SafetySnapshotHash == currentHash, ct);
+            if (existing is not null)
+            {
+                return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Ok(
+                    new WorkOrderSafetyAcknowledgementResponse(
+                        existing.Id, existing.WorkOrderId, existing.TechnicianUserId,
+                        existing.SafetySnapshotHash, existing.IsConfirmed, existing.AcknowledgedAtUtc));
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var ack = WorkOrderSafetyAcknowledgement.Create(ctx.TenantId, wo.Id, ctx.UserId, wo.SafetyGuidelines, now);
+            _dbContext.WorkOrderSafetyAcknowledgements.Add(ack);
+
+            _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
+                ctx.TenantId, ctx.UserId, "WorkOrderSafetyAcknowledged",
+                wo.Status.ToString(), wo.Status.ToString(),
+                $"Safety guidelines acknowledged (hash {currentHash[..12]}...) on {wo.ReferenceNumber}", now));
+
+            await _dbContext.SaveChangesAsync(ct);
+
+            return WorkOrderOperationResult<WorkOrderSafetyAcknowledgementResponse>.Ok(
+                new WorkOrderSafetyAcknowledgementResponse(
+                    ack.Id, ack.WorkOrderId, ack.TechnicianUserId,
+                    ack.SafetySnapshotHash, ack.IsConfirmed, ack.AcknowledgedAtUtc));
+        }, ct);
+    }
+
     public async Task<WorkOrderOperationResult<WorkOrderResponse>> VerifyAndCloseAsync(
         Guid workOrderId,
         VerifyWorkOrderRequest request,
@@ -861,6 +1029,23 @@ public sealed class WorkOrderService : IWorkOrderService
             var isManager = TenantRolePermissionMap.HasPermission(ctx.Role, PermissionCatalog.Tenant.WorkOrdersManage);
             if (!isManager && wo.AssignedToUserId != ctx.UserId)
                 return WorkOrderOperationResult<WorkOrderResponse>.Forbidden("Only the assigned technician or a manager can execute this work order.", "NOT_ASSIGNED_TECHNICIAN");
+
+            if (!string.IsNullOrWhiteSpace(wo.SafetyGuidelines))
+            {
+                var currentHash = WorkOrderSafetyAcknowledgement.ComputeSafetySnapshotHash(wo.SafetyGuidelines);
+                var acknowledged = await _dbContext.WorkOrderSafetyAcknowledgements.AsNoTracking()
+                    .AnyAsync(a => a.TenantId == ctx.TenantId &&
+                                   a.WorkOrderId == wo.Id &&
+                                   a.TechnicianUserId == ctx.UserId &&
+                                   a.SafetySnapshotHash == currentHash &&
+                                   a.IsConfirmed, ct);
+                if (!acknowledged)
+                {
+                    return WorkOrderOperationResult<WorkOrderResponse>.Validation(
+                        "Safety guidelines must be acknowledged before submitting work order resolution.",
+                        "SAFETY_ACKNOWLEDGEMENT_REQUIRED");
+                }
+            }
 
             var prevStatus = wo.Status;
             var now = _timeProvider.GetUtcNow().UtcDateTime;

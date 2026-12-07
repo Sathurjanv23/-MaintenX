@@ -136,6 +136,11 @@ public class MaintenXDbContext : DbContext
     public DbSet<WorkOrderChecklistExecution> WorkOrderChecklistExecutions => Set<WorkOrderChecklistExecution>();
 
     /// <summary>
+    /// Durable technician safety acknowledgement records for work orders.
+    /// </summary>
+    public DbSet<WorkOrderSafetyAcknowledgement> WorkOrderSafetyAcknowledgements => Set<WorkOrderSafetyAcknowledgement>();
+
+    /// <summary>
     /// Tenant-scoped preventive maintenance schedules database set.
     /// </summary>
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();

@@ -201,3 +201,23 @@ public sealed record UpdateWorkOrderChecklistItemRequest(
     bool IsCompleted,
     string? ResponseValue = null,
     long? ExpectedVersion = null);
+
+public sealed record AcknowledgeWorkOrderSafetyRequest(
+    bool IsConfirmed,
+    string? ExpectedSafetyHash = null);
+
+public sealed record WorkOrderSafetyAcknowledgementResponse(
+    Guid Id,
+    Guid WorkOrderId,
+    Guid TechnicianUserId,
+    string SafetySnapshotHash,
+    bool IsConfirmed,
+    DateTime AcknowledgedAtUtc);
+
+public sealed record WorkOrderSafetyStatusResponse(
+    Guid WorkOrderId,
+    bool RequiresAcknowledgement,
+    string? SafetyGuidelines,
+    string? SafetySnapshotHash,
+    bool CurrentUserAcknowledged,
+    IReadOnlyList<WorkOrderSafetyAcknowledgementResponse> Acknowledgements);
