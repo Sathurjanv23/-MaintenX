@@ -53,6 +53,7 @@ class _MaintenXAppState extends State<MaintenXApp> {
               return TechnicianDashboardScreen(
                 authController: auth,
                 workOrderRepository: widget.dependencies.workOrderRepository,
+                assetRepository: widget.dependencies.assetRepository,
               );
           }
         },
