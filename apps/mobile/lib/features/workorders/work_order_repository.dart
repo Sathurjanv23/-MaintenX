@@ -49,8 +49,9 @@ class WorkOrderRepository {
           .map(MobileWorkOrder.fromJson)
           .toList(growable: false);
       final total = (json['totalCount'] as num?)?.toInt() ?? items.length;
-      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
-        await _offlineStore.upsertWorkOrders(
+      final store = _offlineStore;
+      if (store != null && userId != null && userId.isNotEmpty) {
+        await store.upsertWorkOrders(
           userId: userId,
           tenantId: tenantId,
           items: items,
@@ -59,8 +60,9 @@ class WorkOrderRepository {
       }
       return PagedWorkOrders(items: items, totalCount: total);
     } catch (_) {
-      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
-        final cached = await _offlineStore.getCachedWorkOrders(
+      final store = _offlineStore;
+      if (store != null && userId != null && userId.isNotEmpty) {
+        final cached = await store.getCachedWorkOrders(
           userId: userId,
           tenantId: tenantId,
           nowUtc: _clockUtc(),

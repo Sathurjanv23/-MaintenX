@@ -60,8 +60,9 @@ class AssetRepository {
         tenantId: tenantId,
       );
       final asset = MobileAsset.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
-        await _offlineStore.upsertAsset(
+      final store = _offlineStore;
+      if (store != null && userId != null && userId.isNotEmpty) {
+        await store.upsertAsset(
           userId: userId,
           tenantId: tenantId,
           asset: asset,
@@ -72,8 +73,9 @@ class AssetRepository {
     } on ApiException {
       rethrow;
     } catch (_) {
-      if (_offlineStore != null && userId != null && userId.isNotEmpty) {
-        final cached = await _offlineStore.findCachedAssetByTag(
+      final store = _offlineStore;
+      if (store != null && userId != null && userId.isNotEmpty) {
+        final cached = await store.findCachedAssetByTag(
           userId: userId,
           tenantId: tenantId,
           tag: tag,
