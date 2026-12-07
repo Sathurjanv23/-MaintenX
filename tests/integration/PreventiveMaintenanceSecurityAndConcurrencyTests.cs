@@ -151,11 +151,11 @@ public sealed class PreventiveMaintenanceSecurityAndConcurrencyTests : IAsyncLif
         var siteAccessB = new SiteAccessEvaluator(dbB, evalB, TimeProvider.System);
         var chkB = new MaintenanceChecklistService(dbB, evalB, TimeProvider.System);
         var schedB = new MaintenanceScheduleService(dbB, evalB, siteAccessB, engine, TimeProvider.System, NullLogger<MaintenanceScheduleService>.Instance);
-        var meterB = new MeterReadingService(dbB, evalB, siteAccessB, TimeProvider.System);
+        var meterB = new MeterReadingService(dbB, evalB, siteAccessB, TimeProvider.System, NullLogger<MeterReadingService>.Instance);
 
         Assert.Equal(MaintenanceOperationErrorKind.NotFound, (await schedB.GetScheduleAsync(sched1.Id)).ErrorKind);
         Assert.Equal(MaintenanceOperationErrorKind.NotFound, (await chkB.GetChecklistAsync(checklist.Id)).ErrorKind);
-        Assert.Equal(MeterOperationErrorKind.NotFound, (await meterB.GetReadingsAsync(asset1.Id)).ErrorKind);
+        Assert.Equal(MeterOperationErrorKind.NotFound, (await meterB.ListMeterReadingsAsync(asset1.Id)).ErrorKind);
 
         // Member in Tenant A can access Site 1 schedule & meter, but is Forbidden on Site 2
         var accTech = new TenantContextAccessor();
@@ -164,19 +164,19 @@ public sealed class PreventiveMaintenanceSecurityAndConcurrencyTests : IAsyncLif
         var evalTech = new StubEvaluator(tenantA.Id, techA.Id, techAM.Id, TenantMembershipRole.Member);
         var siteAccessTech = new SiteAccessEvaluator(dbTech, evalTech, TimeProvider.System);
         var schedTech = new MaintenanceScheduleService(dbTech, evalTech, siteAccessTech, engine, TimeProvider.System, NullLogger<MaintenanceScheduleService>.Instance);
-        var meterTech = new MeterReadingService(dbTech, evalTech, siteAccessTech, TimeProvider.System);
+        var meterTech = new MeterReadingService(dbTech, evalTech, siteAccessTech, TimeProvider.System, NullLogger<MeterReadingService>.Instance);
 
         Assert.True((await schedTech.GetScheduleAsync(sched1.Id)).IsSuccess);
         Assert.Equal(MaintenanceOperationErrorKind.Forbidden, (await schedTech.GetScheduleAsync(sched2.Id)).ErrorKind);
-        Assert.True((await meterTech.RecordReadingAsync(asset1.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 100m))).IsSuccess);
-        Assert.Equal(MeterOperationErrorKind.Forbidden, (await meterTech.RecordReadingAsync(asset2.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 100m))).ErrorKind);
+        Assert.True((await meterTech.RecordMeterReadingAsync(asset1.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 100m))).IsSuccess);
+        Assert.Equal(MeterOperationErrorKind.Forbidden, (await meterTech.RecordMeterReadingAsync(asset2.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 100m))).ErrorKind);
 
         // Revoke Site 1 assignment -> immediately Forbidden on Site 1
-        var revoke = await siteAccessA.RevokeSiteAssignmentAsync(grant.Data!.Id, "Reassigned");
+        var revoke = await siteAccessA.RevokeSiteAssignmentAsync(grant.Data!.Id);
         Assert.True(revoke.IsSuccess);
 
         Assert.Equal(MaintenanceOperationErrorKind.Forbidden, (await schedTech.GetScheduleAsync(sched1.Id)).ErrorKind);
-        Assert.Equal(MeterOperationErrorKind.Forbidden, (await meterTech.RecordReadingAsync(asset1.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 120m))).ErrorKind);
+        Assert.Equal(MeterOperationErrorKind.Forbidden, (await meterTech.RecordMeterReadingAsync(asset1.Id, new RecordMeterReadingRequest(EquipmentMeterUnit.OperatingHours, EquipmentMeterReadingKind.Cumulative, 120m))).ErrorKind);
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class PreventiveMaintenanceSecurityAndConcurrencyTests : IAsyncLif
             site.Id, pastStart, ChecklistId: checklist.Id,
             CalendarRule: new CalendarRecurrenceRuleRequest(CalendarRecurrenceFrequency.Daily, TimeOfDayMinutes: pastStart.Hour * 60 + pastStart.Minute)))).Data!;
 
-        async Task<ScheduleGenerationResult> RunWithOwnScopeAsync()
+        async Task<ScheduleGenerationBatchResult> RunWithOwnScopeAsync()
         {
             var localAcc = new TenantContextAccessor();
             localAcc.SetContext(new TenantContext(tenant.Id, tenant.Slug, tenant.DisplayName, owner.Id, ownerM.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active, now));
