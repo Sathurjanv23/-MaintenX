@@ -73,7 +73,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
         int pageSize = 25,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue)
             return MaintenanceOperationResult<PagedResult<MaintenanceChecklistResponse>>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -103,7 +103,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
 
     public async Task<MaintenanceOperationResult<MaintenanceChecklistResponse>> GetChecklistAsync(Guid checklistId, CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue)
             return MaintenanceOperationResult<MaintenanceChecklistResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -121,7 +121,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
             return MaintenanceOperationResult<MaintenanceChecklistResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -157,7 +157,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
             return MaintenanceOperationResult<MaintenanceChecklistResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -217,7 +217,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
         long expectedVersion,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
             return MaintenanceOperationResult<MaintenanceChecklistResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -244,7 +244,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
         long expectedVersion,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue)
             return MaintenanceOperationResult<MaintenanceChecklistResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 

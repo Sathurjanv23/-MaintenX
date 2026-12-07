@@ -63,7 +63,7 @@ public sealed class MeterReadingService : IMeterReadingService
         if (request.Value < 0m)
             return MeterOperationResult<RecordMeterReadingResponse>.Validation("Meter reading value cannot be negative.");
 
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.AssetsManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MeterReadingsRecord, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
         {
             return MeterOperationResult<RecordMeterReadingResponse>.Forbidden(

@@ -59,7 +59,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
         int pageSize = 25,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<PagedResult<TechnicianTeamResponse>>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -94,7 +94,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
 
     public async Task<MaintenanceOperationResult<TechnicianTeamResponse>> GetTeamAsync(Guid teamId, CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<TechnicianTeamResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -112,7 +112,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
     public async Task<MaintenanceOperationResult<TechnicianTeamResponse>> CreateTeamAsync(CreateTechnicianTeamRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<TechnicianTeamResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -151,7 +151,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<TechnicianTeamResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -193,7 +193,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
         Guid membershipId,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<TechnicianTeamResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -222,7 +222,7 @@ public sealed class TechnicianTeamService : ITechnicianTeamService
         long expectedVersion,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MaintenanceSchedulesManage, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.UserId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return MaintenanceOperationResult<TechnicianTeamResponse>.Forbidden(eval.DenialReason ?? "Forbidden");
 
