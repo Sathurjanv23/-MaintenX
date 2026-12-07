@@ -1361,6 +1361,48 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_work_order_histories_work_orders_tenant_id_work_order_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrderChecklistExecution", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("ChecklistItemKey").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("checklist_item_key");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("completed_at_utc");
+                    b.Property<Guid?>("CompletedByUserId").HasColumnType("uuid").HasColumnName("completed_by_user_id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<bool>("IsCompleted").HasColumnType("boolean").HasColumnName("is_completed");
+                    b.Property<bool>("IsRequiredSnapshot").HasColumnType("boolean").HasColumnName("is_required_snapshot");
+                    b.Property<string>("ResponseValue").HasMaxLength(2000).HasColumnType("character varying(2000)").HasColumnName("response_value");
+                    b.Property<long>("SnapshotVersion").HasColumnType("bigint").HasColumnName("snapshot_version");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_work_order_checklist_executions");
+                    b.HasIndex("TenantId", "WorkOrderId", "ChecklistItemKey").IsUnique().HasDatabaseName("ix_wo_chk_exec_tenant_wo_item_unique");
+                    b.ToTable("work_order_checklist_executions", "platform");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_chk_exec_work_orders_tenant_wo");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrderChecklistExecution", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("ChecklistItemKey").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("checklist_item_key");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("completed_at_utc");
+                    b.Property<Guid?>("CompletedByUserId").HasColumnType("uuid").HasColumnName("completed_by_user_id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<bool>("IsCompleted").HasColumnType("boolean").HasColumnName("is_completed");
+                    b.Property<bool>("IsRequiredSnapshot").HasColumnType("boolean").HasColumnName("is_required_snapshot");
+                    b.Property<string>("ResponseValue").HasMaxLength(2000).HasColumnType("character varying(2000)").HasColumnName("response_value");
+                    b.Property<long>("SnapshotVersion").HasColumnType("bigint").HasColumnName("snapshot_version");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_work_order_checklist_executions");
+                    b.HasIndex("TenantId", "WorkOrderId", "ChecklistItemKey").IsUnique().HasDatabaseName("ix_wo_chk_exec_tenant_wo_item_unique");
+                    b.ToTable("work_order_checklist_executions", "platform");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_chk_exec_work_orders_tenant_wo");
+                });
+
 #pragma warning restore 612, 618
         }
     }

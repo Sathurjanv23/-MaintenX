@@ -29,8 +29,11 @@ import type {
   CreateWorkOrderRequest,
   SubmitWorkOrderResolutionRequest,
   TriageWorkOrderRequest,
+  UpdateWorkOrderChecklistItemRequest,
   VerifyWorkOrderRequest,
   WorkOrderCategory,
+  WorkOrderChecklistItemStateResponse,
+  WorkOrderChecklistResponse,
   WorkOrderHistoryResponse,
   WorkOrderPriority,
   WorkOrderResponse,
@@ -579,6 +582,26 @@ export class ApiClient {
     return this.request<PagedResult<WorkOrderHistoryResponse>>(
       `/api/v1/work-orders/${workOrderId}/history?page=${page}&pageSize=${pageSize}`,
       { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getWorkOrderChecklist(tenantId: string, workOrderId: string): Promise<WorkOrderChecklistResponse> {
+    return this.request<WorkOrderChecklistResponse>(
+      `/api/v1/work-orders/${workOrderId}/checklist`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async upsertWorkOrderChecklistItem(
+    tenantId: string,
+    workOrderId: string,
+    payload: UpdateWorkOrderChecklistItemRequest
+  ): Promise<WorkOrderChecklistItemStateResponse> {
+    return this.request<WorkOrderChecklistItemStateResponse>(
+      `/api/v1/work-orders/${workOrderId}/checklist/items`,
+      { method: "PUT", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
       { authenticated: true }
     );
   }

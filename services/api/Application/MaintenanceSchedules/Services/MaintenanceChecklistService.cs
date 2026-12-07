@@ -56,6 +56,7 @@ public sealed class MaintenanceChecklistService : IMaintenanceChecklistService
                 .OrderBy(i => i.SortOrder)
                 .Select(i => new
                 {
+                    itemId = i.Id,
                     sortOrder = i.SortOrder,
                     title = i.Title,
                     instructions = i.Instructions,
