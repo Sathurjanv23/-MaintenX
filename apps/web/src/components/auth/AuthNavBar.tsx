@@ -36,6 +36,9 @@ export function AuthNavBar() {
               <Link href="/work-orders" className="text-slate-300 transition hover:text-white">
                 Work Orders
               </Link>
+              <Link href="/maintenance-schedules" className="text-slate-300 transition hover:text-white">
+                Preventive Maintenance
+              </Link>
               <Link href="/verify-email" className="text-slate-300 transition hover:text-white">
                 Verify Email
               </Link>
