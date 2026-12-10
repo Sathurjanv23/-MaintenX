@@ -117,7 +117,8 @@ public sealed class NotificationsWorkerDispatcherIntegrationTests : IAsyncLifeti
         var revokedTech = User.Create("disp-revoked@example.com", "hash", UserStatus.Active, now);
         var ownerM = TenantMembership.Create(tenant.Id, owner.Id, TenantMembershipRole.Owner, TenantMembershipStatus.Active);
         var techM = TenantMembership.Create(tenant.Id, tech.Id, TenantMembershipRole.Member, TenantMembershipStatus.Active);
-        var revokedM = TenantMembership.Create(tenant.Id, revokedTech.Id, TenantMembershipRole.Member, TenantMembershipStatus.Revoked);
+        var revokedM = TenantMembership.Create(tenant.Id, revokedTech.Id, TenantMembershipRole.Member, TenantMembershipStatus.Active);
+        revokedM.Revoke(now);
 
         using (var seed = CreateDbContext())
         {
