@@ -27,6 +27,8 @@ class AttachmentRepository {
   final DateTime Function() _clockUtc;
   final DirectoryProvider _privateDirectoryProvider;
 
+  MaintenXApiClient get apiClient => _apiClient;
+
   /// Strips JPEG APP1 (EXIF/XMP) and APP2..APP15 metadata segments while preserving
   /// image frames, quantization tables, Huffman tables, and entropy-coded scan data.
   static Uint8List stripJpegExif(Uint8List bytes) {
@@ -156,10 +158,10 @@ class AttachmentRepository {
     final opId = 'att-${now.microsecondsSinceEpoch}';
     final supportDir = await _privateDirectoryProvider();
     final evidenceDir = Directory(p.join(supportDir.path, 'evidence', tenantId));
-    await evidenceDir.create(recursive: true);
+    evidenceDir.createSync(recursive: true);
     final ext = contentType == 'image/png' ? 'png' : 'jpg';
     final localFile = File(p.join(evidenceDir.path, '$opId.$ext'));
-    await localFile.writeAsBytes(sanitizedBytes, flush: true);
+    localFile.writeAsBytesSync(sanitizedBytes, flush: true);
 
     final op = OutboxOperation(
       id: opId,

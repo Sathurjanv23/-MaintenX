@@ -1448,6 +1448,27 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_att_work_orders_tenant_id_work_order_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.WorkOrderSignOff", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("AcknowledgementStatement").IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("acknowledgement_statement");
+                    b.Property<Guid>("CapturedByUserId").HasColumnType("uuid").HasColumnName("captured_by_user_id");
+                    b.Property<DateTime>("CapturedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("captured_at_utc");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<DateTime>("ServerRecordedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("server_recorded_at_utc");
+                    b.Property<string>("SignatoryName").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("signatory_name");
+                    b.Property<string>("SignatoryRole").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("signatory_role");
+                    b.Property<Guid?>("SignatureAttachmentId").HasColumnType("uuid").HasColumnName("signature_attachment_id");
+                    b.Property<string>("SignatureSha256").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("signature_sha256");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_work_order_sign_offs");
+                    b.HasIndex("TenantId", "WorkOrderId").IsUnique().HasDatabaseName("ix_wo_sign_off_tenant_wo_unique");
+                    b.ToTable("work_order_sign_offs", "platform");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_sign_off_work_orders_tenant_id_work_order_id");
+                });
+
 #pragma warning restore 612, 618
         }
     }

@@ -256,6 +256,19 @@ public sealed class WorkOrdersModule : IModule
             if (!res.IsSuccess) return MapResult(httpContext, res);
             return Results.File(res.Data.Content, res.Data.ContentType, res.Data.FileName);
         }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapGet("/{workOrderId}/sign-off", async (string workOrderId, IWorkOrderSignOffService signOffService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            return MapResult(httpContext, await signOffService.GetSignOffAsync(woId, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapPost("/{workOrderId}/sign-off", async (string workOrderId, [FromBody] SubmitWorkOrderSignOffRequest? req, IWorkOrderSignOffService signOffService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            if (req is null) return MissingBodyProblem(httpContext);
+            return MapResult(httpContext, await signOffService.SubmitSignOffAsync(woId, req, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
     }
 
     private static bool TryParseId(string raw, out Guid id) =>

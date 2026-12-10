@@ -12,6 +12,7 @@ public static class WorkOrdersServiceExtensions
         services.AddScoped<IMobileSyncService, MobileSyncService>();
         services.AddSingleton<IAttachmentObjectStorage, LocalPrivateAttachmentObjectStorage>();
         services.AddScoped<IWorkOrderAttachmentService, WorkOrderAttachmentService>();
+        services.AddScoped<IWorkOrderSignOffService, WorkOrderSignOffService>();
         services.AddSingleton<IModule, WorkOrdersModule>();
         services.AddSingleton<IModule, MobileSyncModule>();
         return services;

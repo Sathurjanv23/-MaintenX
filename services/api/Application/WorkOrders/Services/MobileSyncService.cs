@@ -24,18 +24,21 @@ public sealed class MobileSyncService : IMobileSyncService
     private readonly MaintenXDbContext _dbContext;
     private readonly ITenantPermissionEvaluator _permissionEvaluator;
     private readonly IWorkOrderService _workOrderService;
+    private readonly IWorkOrderSignOffService? _signOffService;
     private readonly TimeProvider _timeProvider;
 
     public MobileSyncService(
         MaintenXDbContext dbContext,
         ITenantPermissionEvaluator permissionEvaluator,
         IWorkOrderService workOrderService,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IWorkOrderSignOffService? signOffService = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
         _workOrderService = workOrderService ?? throw new ArgumentNullException(nameof(workOrderService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _signOffService = signOffService;
     }
 
     public async Task<WorkOrderOperationResult<MobileSyncBatchResponse>> ProcessBatchAsync(
@@ -203,6 +206,16 @@ public sealed class MobileSyncService : IMobileSyncService
                 var normalized = req with { ExpectedVersion = op.ExpectedVersion };
                 var res = await _workOrderService.SubmitResolutionAsync(op.WorkOrderId, normalized, correlationId, ct);
                 return MapServiceResult(res, d => d.Version);
+            }
+            case MobileSyncOperationType.SubmitSignOff:
+            {
+                if (_signOffService is null)
+                    return (false, 500, null, "{}", "SIGN_OFF_SERVICE_UNAVAILABLE", "Sign-off service is not configured.");
+                var req = JsonSerializer.Deserialize<SubmitWorkOrderSignOffRequest>(
+                    op.Payload.GetRawText(), JsonOpts);
+                if (req is null) return (false, 400, null, "{}", "VALIDATION_ERROR", "Sign-off payload is required.");
+                var res = await _signOffService.SubmitSignOffAsync(op.WorkOrderId, req, ct);
+                return MapServiceResult(res, _ => (long?)op.ExpectedVersion);
             }
             default:
                 return (false, 400, null, "{}", "UNSUPPORTED_OPERATION", "Unsupported sync operation type.");

@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/status_badge.dart';
 import '../evidence/attachment_repository.dart';
 import '../evidence/photo_evidence_section.dart';
+import '../evidence/signature_pad_section.dart';
 import 'work_order_models.dart';
 import 'work_order_repository.dart';
 
@@ -378,6 +379,15 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
                     tenantId: widget.tenantId,
                     workOrderId: wo.id,
                     expectedVersion: wo.version,
+                    attachmentRepository: widget.attachmentRepository!,
+                    userId: widget.userId,
+                  ),
+                  const SizedBox(height: 12),
+                  SignaturePadSection(
+                    tenantId: widget.tenantId,
+                    workOrderId: wo.id,
+                    expectedVersion: wo.version,
+                    apiClient: widget.attachmentRepository!.apiClient,
                     attachmentRepository: widget.attachmentRepository!,
                     userId: widget.userId,
                   ),
