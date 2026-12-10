@@ -10,6 +10,8 @@ public static class WorkOrdersServiceExtensions
         services.AddScoped<ISiteAccessEvaluator, SiteAccessEvaluator>();
         services.AddScoped<IWorkOrderService, WorkOrderService>();
         services.AddScoped<IMobileSyncService, MobileSyncService>();
+        services.AddSingleton<IAttachmentObjectStorage, LocalPrivateAttachmentObjectStorage>();
+        services.AddScoped<IWorkOrderAttachmentService, WorkOrderAttachmentService>();
         services.AddSingleton<IModule, WorkOrdersModule>();
         services.AddSingleton<IModule, MobileSyncModule>();
         return services;
