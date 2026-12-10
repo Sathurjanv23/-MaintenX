@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 import 'package:maintenx_mobile/core/di/app_dependencies.dart';
 import 'package:maintenx_mobile/core/storage/offline_store.dart';
 import 'package:maintenx_mobile/core/storage/secure_token_storage.dart';
-import 'package:maintenx_mobile/features/auth/auth_models.dart';
 import 'package:maintenx_mobile/features/sync/outbox_models.dart';
 import 'package:maintenx_mobile/features/sync/outbox_store.dart';
 import 'package:maintenx_mobile/features/sync/sync_center_screen.dart';
@@ -292,7 +291,7 @@ void main() {
       OutboxOperation(
         id: 'op-ui',
         idempotencyKey: 'idem-ui',
-        userId: 'user-1',
+        userId: 'tech@acme.com',
         tenantId: 'ten-1',
         workOrderId: 'wo-ui',
         operationType: OutboxOperationType.startWork,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../../core/network/api_client.dart';
+import '../auth/auth_models.dart';
 import '../workorders/work_order_repository.dart';
 import 'outbox_models.dart';
 import 'outbox_store.dart';

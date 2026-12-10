@@ -29,29 +29,29 @@ class _SyncCenterScreenState extends State<SyncCenterScreen> {
   }
 
   Future<void> _refresh() async {
-    final user = widget.authController.currentUser;
+    final userId = widget.authController.session?.email;
     final ws = widget.authController.selectedWorkspace;
-    if (user == null || ws == null) return;
-    await widget.syncEngine.refreshState(userId: user.userId, tenantId: ws.tenantId);
+    if (userId == null || ws == null) return;
+    await widget.syncEngine.refreshState(userId: userId, tenantId: ws.tenantId);
   }
 
   Future<void> _syncNow() async {
-    final user = widget.authController.currentUser;
+    final userId = widget.authController.session?.email;
     final ws = widget.authController.selectedWorkspace;
-    if (user == null || ws == null) return;
+    if (userId == null || ws == null) return;
     setState(() => _actionError = null);
-    await widget.syncEngine.syncNow(userId: user.userId, tenantId: ws.tenantId);
+    await widget.syncEngine.syncNow(userId: userId, tenantId: ws.tenantId);
   }
 
   Future<void> _rebaseConflict(String operationId) async {
-    final user = widget.authController.currentUser;
+    final userId = widget.authController.session?.email;
     final ws = widget.authController.selectedWorkspace;
-    if (user == null || ws == null) return;
+    if (userId == null || ws == null) return;
     setState(() => _actionError = null);
     try {
       await widget.syncEngine.rebaseConflictToServerVersion(
         operationId: operationId,
-        userId: user.userId,
+        userId: userId,
         tenantId: ws.tenantId,
       );
     } catch (e) {
@@ -62,13 +62,13 @@ class _SyncCenterScreenState extends State<SyncCenterScreen> {
   }
 
   Future<void> _discard(String operationId) async {
-    final user = widget.authController.currentUser;
+    final userId = widget.authController.session?.email;
     final ws = widget.authController.selectedWorkspace;
-    if (user == null || ws == null) return;
+    if (userId == null || ws == null) return;
     setState(() => _actionError = null);
     await widget.syncEngine.discardOperation(
       operationId: operationId,
-      userId: user.userId,
+      userId: userId,
       tenantId: ws.tenantId,
     );
   }
