@@ -99,10 +99,11 @@ class SyncEngine extends ChangeNotifier {
           nowUtc: now,
         );
 
+        final attachmentRepo = _attachmentRepository;
         final attachmentOps = dispatchable
             .where((op) => op.operationType == OutboxOperationType.uploadAttachment)
             .toList(growable: false);
-        if (attachmentOps.isNotEmpty && _attachmentRepository != null) {
+        if (attachmentOps.isNotEmpty && attachmentRepo != null) {
           for (final attOp in attachmentOps) {
             processed++;
             await _outboxStore.updateOperation(attOp.copyWith(state: OutboxOperationState.sending));
@@ -126,7 +127,7 @@ class SyncEngine extends ChangeNotifier {
                 (k) => k.apiValue == kindName,
                 orElse: () => AttachmentKind.beforePhoto,
               );
-              await _attachmentRepository.uploadAttachmentBytes(
+              await attachmentRepo.uploadAttachmentBytes(
                 tenantId: tenantId,
                 workOrderId: attOp.workOrderId,
                 kind: kind,
