@@ -1129,7 +1129,7 @@ public sealed class WorkOrderService : IWorkOrderService
             var mappedEventType = action switch
             {
                 WorkOrderAction.Started => NotificationEventTypes.WorkOrderStarted,
-                WorkOrderAction.PutOnHold => NotificationEventTypes.WorkOrderOnHold,
+                WorkOrderAction.Held => NotificationEventTypes.WorkOrderOnHold,
                 WorkOrderAction.Resumed => NotificationEventTypes.WorkOrderResumed,
                 WorkOrderAction.ResolutionSubmitted => NotificationEventTypes.WorkOrderResolutionSubmitted,
                 WorkOrderAction.VerifiedAndClosed => NotificationEventTypes.WorkOrderVerifiedClosed,
