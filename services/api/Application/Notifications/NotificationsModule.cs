@@ -7,7 +7,7 @@ public sealed class NotificationsModule : IModule
 {
     public IServiceCollection RegisterModule(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddScoped<INotificationOutboxWriter, NotificationOutboxWriter>();
+        services.AddNotificationsCore();
         return services;
     }
 

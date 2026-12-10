@@ -1,21 +1,25 @@
 namespace MaintenX.Worker;
 
 using MaintenX.Api.Application.MaintenanceSchedules.Services;
+using MaintenX.Api.Application.Notifications.Services;
 
 public sealed class Worker : BackgroundService
 {
     private readonly IPreventiveMaintenancePollingDispatcher _dispatcher;
+    private readonly INotificationOutboxDispatcher? _notificationDispatcher;
     private readonly PreventiveMaintenancePollingOptions _options;
     private readonly ILogger<Worker> _logger;
 
     public Worker(
         IPreventiveMaintenancePollingDispatcher dispatcher,
         PreventiveMaintenancePollingOptions options,
-        ILogger<Worker> logger)
+        ILogger<Worker> logger,
+        INotificationOutboxDispatcher? notificationDispatcher = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _notificationDispatcher = notificationDispatcher;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -33,6 +37,17 @@ public sealed class Worker : BackgroundService
                     _logger.LogInformation(
                         "PM polling cycle complete: discovered={Discovered}, processed={Processed}, generated={Generated}, skippedLock={SkippedLock}, failed={Failed}.",
                         result.DiscoveredSchedules, result.ProcessedSchedules, result.GeneratedWorkOrders, result.SkippedDueToLock, result.FailedSchedules);
+                }
+
+                if (_notificationDispatcher is not null)
+                {
+                    var notifResult = await _notificationDispatcher.PollAndDispatchOnceAsync(stoppingToken);
+                    if (notifResult.ClaimedCount > 0)
+                    {
+                        _logger.LogInformation(
+                            "Notification outbox cycle complete: claimed={Claimed}, dispatched={Dispatched}, failed={Failed}, deadLettered={DeadLettered}.",
+                            notifResult.ClaimedCount, notifResult.DispatchedCount, notifResult.FailedCount, notifResult.DeadLetteredCount);
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
