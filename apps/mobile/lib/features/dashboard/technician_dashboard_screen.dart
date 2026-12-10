@@ -8,6 +8,7 @@ import '../assets/asset_scanner_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
 import '../evidence/attachment_repository.dart';
+import '../sync/outbox_store.dart';
 import '../sync/sync_center_screen.dart';
 import '../sync/sync_engine.dart';
 import '../workorders/work_order_detail_screen.dart';
@@ -21,6 +22,7 @@ class TechnicianDashboardScreen extends StatefulWidget {
     required this.workOrderRepository,
     this.assetRepository,
     this.attachmentRepository,
+    this.outboxStore,
     this.syncEngine,
   });
 
@@ -28,6 +30,7 @@ class TechnicianDashboardScreen extends StatefulWidget {
   final WorkOrderRepository workOrderRepository;
   final AssetRepository? assetRepository;
   final AttachmentRepository? attachmentRepository;
+  final OutboxStore? outboxStore;
   final SyncEngine? syncEngine;
 
   @override
@@ -291,6 +294,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                                               initialWorkOrder: wo,
                                               workOrderRepository: widget.workOrderRepository,
                                               attachmentRepository: widget.attachmentRepository,
+                                              outboxStore: widget.outboxStore,
                                               userId: widget.authController.session?.email,
                                             ),
                                           ),
