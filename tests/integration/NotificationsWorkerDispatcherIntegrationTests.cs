@@ -150,6 +150,7 @@ public sealed class NotificationsWorkerDispatcherIntegrationTests : IAsyncLifeti
         await woSvc.AssignWorkOrderAsync(wo.Id, new AssignWorkOrderRequest(tech.Id, wo.Version));
 
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         services.AddScoped(sp => new MaintenXDbContext(
