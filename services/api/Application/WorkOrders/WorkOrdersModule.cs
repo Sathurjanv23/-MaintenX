@@ -222,7 +222,7 @@ public sealed class WorkOrdersModule : IModule
         {
             if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
             return MapResult(httpContext, await attachmentService.ListAsync(id, ct));
-        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersView);
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
 
         group.MapPost("/{workOrderId}/attachments/initiate", async (string workOrderId, [FromBody] InitiateAttachmentUploadRequest? req, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
         {
@@ -255,7 +255,7 @@ public sealed class WorkOrdersModule : IModule
             var res = await attachmentService.OpenDownloadAsync(woId, attId, ct);
             if (!res.IsSuccess) return MapResult(httpContext, res);
             return Results.File(res.Data.Content, res.Data.ContentType, res.Data.FileName);
-        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersView);
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
     }
 
     private static bool TryParseId(string raw, out Guid id) =>

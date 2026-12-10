@@ -73,7 +73,7 @@ public sealed class WorkOrderAttachmentService : IWorkOrderAttachmentService
         Guid workOrderId,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersView, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return WorkOrderOperationResult<IReadOnlyList<WorkOrderAttachmentResponse>>.Forbidden(eval.DenialReason ?? "Forbidden");
 
@@ -308,7 +308,7 @@ public sealed class WorkOrderAttachmentService : IWorkOrderAttachmentService
         Guid attachmentId,
         CancellationToken ct = default)
     {
-        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersView, cancellationToken: ct);
+        var eval = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersRead, cancellationToken: ct);
         if (!eval.IsAllowed || !eval.TenantId.HasValue || !eval.MembershipId.HasValue || !eval.TenantRole.HasValue)
             return WorkOrderOperationResult<(Stream Content, string ContentType, string FileName)>.Forbidden(eval.DenialReason ?? "Forbidden");
 
