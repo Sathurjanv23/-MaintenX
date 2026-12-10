@@ -26,7 +26,8 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 2B (Equipment Asset Catalog & Lifecycle Tracking — FEAT-007)**: **100% COMPLETE** (merged on `main` via PR `#122`).
 - **Milestone 3A (Reactive Work Order Management — FEAT-008)**: **100% COMPLETE** (merged on `main` via PR `#132`).
 - **Milestone 4A (Preventive Maintenance Scheduling & Automated Work Order Generation — FEAT-009)**: **100% COMPLETE** (merged on `main` via PR `#157`; includes `ISiteAccessEvaluator` remediation on Facilities & Assets, calendar/runtime recurrence engines, `MaintenX.Worker` polling dispatcher, `/api/v1/maintenance-schedules` REST API, and `/maintenance-schedules` Next.js UI).
-- **Milestones 3B, 4B, 5 (Mobile Field App FEAT-010, Notifications FEAT-011, Analytics FEAT-012)**: **NOT STARTED** (Architecture planned).
+- **Milestone 3B (Flutter Mobile Technician Field App & Offline Execution — FEAT-010)**: **IMPLEMENTED — AWAITING MANUAL CUMULATIVE MERGE** (`docs/010-17-final-acceptance` targeting `main`; includes required checklist & safety acknowledgement enforcement, `POST /api/v1/mobile/sync`, private attachment & sign-off endpoints, Flutter 3.29.0 mobile field app with `sqflite_sqlcipher` offline queue, `mobile_scanner` QR lookup, EXIF-stripped photo capture, and customer signature pad; 1,331 backend tests [863 unit + 468 integration] + 23 Flutter tests passing with 0 compiler warnings/errors).
+- **Milestones 4B, 5 (Notifications FEAT-011, Analytics FEAT-012)**: **NOT STARTED** (Architecture planned).
 
 ---
 
