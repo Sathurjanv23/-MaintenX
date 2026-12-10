@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Resolution Summary'), 'Replaced belt and tested');
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Submit Resolution');
+    final submitBtn = find.text('Submit Resolution');
     await tester.ensureVisible(submitBtn);
     await tester.pumpAndSettle();
     await tester.tap(submitBtn);
