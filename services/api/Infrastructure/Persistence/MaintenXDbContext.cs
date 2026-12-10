@@ -8,6 +8,7 @@ using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.MaintenanceSchedules;
+using MaintenX.Api.Domain.Notifications;
 using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
