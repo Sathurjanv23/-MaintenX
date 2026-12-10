@@ -67,7 +67,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         CancellationToken cancellationToken = default)
     {
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<PagedNotificationResponse>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<PagedNotificationResponse>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -109,7 +109,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         CancellationToken cancellationToken = default)
     {
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<UnreadNotificationCountResponse>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<UnreadNotificationCountResponse>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -135,7 +135,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         }
 
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<NotificationDto>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<NotificationDto>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -164,7 +164,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         CancellationToken cancellationToken = default)
     {
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<MarkAllNotificationsReadResponse>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<MarkAllNotificationsReadResponse>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -192,7 +192,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         CancellationToken cancellationToken = default)
     {
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<NotificationPreferencesResponse>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<NotificationPreferencesResponse>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -240,7 +240,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         }
 
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.MetadataRead, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<NotificationPreferenceDto>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<NotificationPreferenceDto>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var userId = auth.UserId!.Value;
@@ -290,7 +290,7 @@ public sealed class NotificationInboxService : INotificationInboxService
         }
 
         var auth = await _permissionEvaluator.EvaluateAsync(PermissionCatalog.Tenant.WorkOrdersManage, cancellationToken: cancellationToken);
-        if (!auth.IsAuthorized) return MapAuthFailure<RequeueOutboxEventResponse>(auth);
+        if (!auth.IsAllowed) return MapAuthFailure<RequeueOutboxEventResponse>(auth);
 
         var tenantId = auth.TenantId!.Value;
         var outbox = await _dbContext.NotificationOutboxEvents
@@ -334,13 +334,14 @@ public sealed class NotificationInboxService : INotificationInboxService
         n.CreatedAtUtc);
 
     private static NotificationOperationResult<T> MapAuthFailure<T>(PermissionEvaluationResult auth) =>
-        auth.IsAuthenticated
+        string.Equals(auth.DenialReason, "Unauthenticated", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(auth.DenialReason, "MissingTenantContext", StringComparison.OrdinalIgnoreCase)
             ? NotificationOperationResult<T>.Fail(
-                NotificationOperationErrorKind.Forbidden,
-                auth.Reason ?? "FORBIDDEN",
-                "You do not have permission to perform this notification operation.")
-            : NotificationOperationResult<T>.Fail(
                 NotificationOperationErrorKind.Unauthorized,
-                auth.Reason ?? "UNAUTHORIZED",
-                "Authentication is required.");
+                auth.DenialReason ?? "UNAUTHORIZED",
+                "Authentication is required.")
+            : NotificationOperationResult<T>.Fail(
+                NotificationOperationErrorKind.Forbidden,
+                auth.DenialReason ?? "FORBIDDEN",
+                "You do not have permission to perform this notification operation.");
 }
