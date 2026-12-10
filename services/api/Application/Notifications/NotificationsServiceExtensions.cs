@@ -9,6 +9,7 @@ public static class NotificationsServiceExtensions
     public static IServiceCollection AddNotificationsCore(this IServiceCollection services)
     {
         services.AddScoped<INotificationOutboxWriter, NotificationOutboxWriter>();
+        services.AddScoped<INotificationInboxService, NotificationInboxService>();
         services.AddSingleton<INotificationRecipientResolver, NotificationRecipientResolver>();
         services.TryAddSingleton<INotificationEmailSender, FailClosedNotificationEmailSender>();
         services.AddSingleton<INotificationOutboxDispatcher, NotificationOutboxDispatcher>();
