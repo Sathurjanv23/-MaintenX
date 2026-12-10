@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../../core/network/api_client.dart';
 import '../auth/auth_models.dart';
+import '../evidence/attachment_models.dart';
+import '../evidence/attachment_repository.dart';
 import '../workorders/work_order_repository.dart';
 import 'outbox_models.dart';
 import 'outbox_store.dart';
@@ -13,12 +16,14 @@ class SyncEngine extends ChangeNotifier {
     required MaintenXApiClient apiClient,
     required OutboxStore outboxStore,
     required WorkOrderRepository workOrderRepository,
+    AttachmentRepository? attachmentRepository,
     DateTime Function()? clockUtc,
     int baseBackoffSeconds = 5,
     int maxBatchSize = 20,
   })  : _apiClient = apiClient,
         _outboxStore = outboxStore,
         _workOrderRepository = workOrderRepository,
+        _attachmentRepository = attachmentRepository,
         _clockUtc = clockUtc ?? (() => DateTime.now().toUtc()),
         _baseBackoffSeconds = baseBackoffSeconds,
         _maxBatchSize = maxBatchSize;
@@ -26,6 +31,7 @@ class SyncEngine extends ChangeNotifier {
   final MaintenXApiClient _apiClient;
   final OutboxStore _outboxStore;
   final WorkOrderRepository _workOrderRepository;
+  final AttachmentRepository? _attachmentRepository;
   final DateTime Function() _clockUtc;
   final int _baseBackoffSeconds;
   final int _maxBatchSize;
@@ -92,6 +98,70 @@ class SyncEngine extends ChangeNotifier {
           tenantId: tenantId,
           nowUtc: now,
         );
+
+        final attachmentOps = dispatchable
+            .where((op) => op.operationType == OutboxOperationType.uploadAttachment)
+            .toList(growable: false);
+        if (attachmentOps.isNotEmpty && _attachmentRepository != null) {
+          for (final attOp in attachmentOps) {
+            processed++;
+            await _outboxStore.updateOperation(attOp.copyWith(state: OutboxOperationState.sending));
+            try {
+              final payload = jsonDecode(attOp.payloadJson) as Map<String, dynamic>;
+              final localPath = (payload['localFilePath'] as String?) ?? '';
+              final file = File(localPath);
+              if (!await file.exists()) {
+                rejected++;
+                await _outboxStore.updateOperation(
+                  attOp.copyWith(
+                    state: OutboxOperationState.rejected,
+                    lastError: 'Local attachment file is missing.',
+                  ),
+                );
+                continue;
+              }
+              final bytes = await file.readAsBytes();
+              final kindName = (payload['kind'] as String?) ?? 'BeforePhoto';
+              final kind = AttachmentKind.values.firstWhere(
+                (k) => k.apiValue == kindName,
+                orElse: () => AttachmentKind.beforePhoto,
+              );
+              await _attachmentRepository.uploadAttachmentBytes(
+                tenantId: tenantId,
+                workOrderId: attOp.workOrderId,
+                kind: kind,
+                fileName: (payload['fileName'] as String?) ?? 'photo.jpg',
+                contentType: (payload['contentType'] as String?) ?? 'image/jpeg',
+                rawBytes: bytes,
+              );
+              acknowledged++;
+              await _outboxStore.updateOperation(
+                attOp.copyWith(state: OutboxOperationState.acknowledged, lastError: null),
+              );
+              try {
+                await file.delete();
+              } catch (_) {}
+            } on ApiException catch (e) {
+              if (e.statusCode == 401 || e.statusCode == 403) {
+                stoppedForAuth = true;
+                _lastError = e.message;
+                await _outboxStore.updateOperation(
+                  attOp.copyWith(state: OutboxOperationState.pending, lastError: e.message),
+                );
+                break;
+              }
+              retryScheduled++;
+              await _scheduleRetry(attOp, e.message, now);
+            } catch (e) {
+              retryScheduled++;
+              await _scheduleRetry(attOp, 'Attachment sync failed: $e', now);
+            }
+          }
+          if (stoppedForAuth || retryScheduled > 0) {
+            break;
+          }
+          continue;
+        }
 
         final batchable = dispatchable
             .where((op) => _backendOperationName(op.operationType) != null)

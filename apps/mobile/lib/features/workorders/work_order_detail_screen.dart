@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/status_badge.dart';
+import '../evidence/attachment_repository.dart';
+import '../evidence/photo_evidence_section.dart';
 import 'work_order_models.dart';
 import 'work_order_repository.dart';
 
@@ -10,12 +12,16 @@ class WorkOrderDetailScreen extends StatefulWidget {
     required this.tenantId,
     required this.workOrderId,
     required this.workOrderRepository,
+    this.attachmentRepository,
+    this.userId,
     this.initialWorkOrder,
   });
 
   final String tenantId;
   final String workOrderId;
   final WorkOrderRepository workOrderRepository;
+  final AttachmentRepository? attachmentRepository;
+  final String? userId;
   final MobileWorkOrder? initialWorkOrder;
 
   @override
@@ -364,6 +370,16 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
                         ],
                       ),
                     ),
+                  ),
+                ],
+                if (widget.attachmentRepository != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  PhotoEvidenceSection(
+                    tenantId: widget.tenantId,
+                    workOrderId: wo.id,
+                    expectedVersion: wo.version,
+                    attachmentRepository: widget.attachmentRepository!,
+                    userId: widget.userId,
                   ),
                 ],
                 if (wo.status == 'PendingVerification')
