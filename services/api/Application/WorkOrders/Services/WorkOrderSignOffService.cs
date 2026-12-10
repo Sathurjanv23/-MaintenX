@@ -133,7 +133,7 @@ public sealed class WorkOrderSignOffService : IWorkOrderSignOffService
                     request.SignatoryName,
                     request.SignatoryRole,
                     request.AcknowledgementStatement,
-                    request.SignatureSha256,
+                    request.SignatureSha256 ?? string.Empty,
                     request.CapturedAtUtc == default ? now : request.CapturedAtUtc.ToUniversalTime(),
                     now);
             }

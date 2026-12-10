@@ -137,7 +137,7 @@ public sealed class MobileFieldSecurityRegressionTests : IAsyncLifetime
         await siteAccessOwnerA.GrantSiteAssignmentAsync(new GrantSiteAssignmentRequest(peerAM.Id, site1Id));
 
         var woSite1 = (await woOwnerA.CreateWorkOrderAsync(new CreateWorkOrderRequest(
-            "Site 1 WO", "Safety check", WorkOrderCategory.Safety, WorkOrderPriority.High, site1Id, null, null, null, null, "Wear PPE", null, null))).Data!;
+            "Site 1 WO", "Safety check", WorkOrderCategory.Safety, WorkOrderPriority.High, site1Id, null, null, null, null, null, null, null))).Data!;
         await woOwnerA.AssignWorkOrderAsync(woSite1.Id, new AssignWorkOrderRequest(techA.Id, woSite1.Version));
 
         var woSite2 = (await woOwnerA.CreateWorkOrderAsync(new CreateWorkOrderRequest(
