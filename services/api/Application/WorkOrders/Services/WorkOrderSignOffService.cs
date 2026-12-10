@@ -79,11 +79,8 @@ public sealed class WorkOrderSignOffService : IWorkOrderSignOffService
         var membershipId = eval.MembershipId.Value;
         var role = eval.TenantRole.Value;
 
-        var strategy = _dbContext.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        async Task<WorkOrderOperationResult<WorkOrderSignOffResponse>> ExecuteCoreAsync()
         {
-            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-
             var wo = await _dbContext.WorkOrders.FirstOrDefaultAsync(w => w.TenantId == tenantId && w.Id == workOrderId, ct);
             if (wo is null)
                 return WorkOrderOperationResult<WorkOrderSignOffResponse>.NotFound("Work order was not found.");
@@ -153,8 +150,24 @@ public sealed class WorkOrderSignOffService : IWorkOrderSignOffService
                 now));
 
             await _dbContext.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
             return WorkOrderOperationResult<WorkOrderSignOffResponse>.Ok(Map(signOff));
+        }
+
+        if (_dbContext.Database.CurrentTransaction is not null)
+        {
+            return await ExecuteCoreAsync();
+        }
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            var res = await ExecuteCoreAsync();
+            if (res.IsSuccess)
+            {
+                await tx.CommitAsync(ct);
+            }
+            return res;
         });
     }
 
