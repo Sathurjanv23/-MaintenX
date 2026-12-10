@@ -104,10 +104,10 @@ void main() {
     WidgetTester tester,
   ) async {
     final now = DateTime.utc(2026, 12, 10, 16, 10);
-    final tempDir = await Directory.systemTemp.createTemp('maintenx_sig_test_');
-    addTearDown(() async {
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
+    final tempDir = Directory.systemTemp.createTempSync('maintenx_sig_test_');
+    addTearDown(() {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
       }
     });
 
@@ -157,12 +157,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'Offline Customer');
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Confirm Sign-Off'));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pump();
-    await tester.pump();
+    await tester.tap(find.text('Confirm Sign-Off'));
+    await tester.pumpAndSettle();
 
     final ops = await outbox.listForScope(userId: 'tech@acme.com', tenantId: 'ten-1');
     expect(ops.length, 2);

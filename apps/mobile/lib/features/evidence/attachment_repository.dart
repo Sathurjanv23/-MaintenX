@@ -158,10 +158,10 @@ class AttachmentRepository {
     final opId = 'att-${now.microsecondsSinceEpoch}';
     final supportDir = await _privateDirectoryProvider();
     final evidenceDir = Directory(p.join(supportDir.path, 'evidence', tenantId));
-    await evidenceDir.create(recursive: true);
+    evidenceDir.createSync(recursive: true);
     final ext = contentType == 'image/png' ? 'png' : 'jpg';
     final localFile = File(p.join(evidenceDir.path, '$opId.$ext'));
-    await localFile.writeAsBytes(sanitizedBytes, flush: true);
+    localFile.writeAsBytesSync(sanitizedBytes, flush: true);
 
     final op = OutboxOperation(
       id: opId,
