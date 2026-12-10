@@ -3,6 +3,8 @@ namespace MaintenX.Api.Application.WorkOrders.Services;
 using System.Data;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Application.Notifications.Contracts;
+using MaintenX.Api.Application.Notifications.Services;
 using MaintenX.Api.Application.WorkOrders.Contracts;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Auth;
@@ -21,19 +23,22 @@ public sealed class WorkOrderService : IWorkOrderService
     private readonly ISiteAccessEvaluator _siteAccessEvaluator;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<WorkOrderService> _logger;
+    private readonly INotificationOutboxWriter? _outboxWriter;
 
     public WorkOrderService(
         MaintenXDbContext dbContext,
         ITenantPermissionEvaluator permissionEvaluator,
         ISiteAccessEvaluator siteAccessEvaluator,
         TimeProvider timeProvider,
-        ILogger<WorkOrderService> logger)
+        ILogger<WorkOrderService> logger,
+        INotificationOutboxWriter? outboxWriter = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
         _siteAccessEvaluator = siteAccessEvaluator ?? throw new ArgumentNullException(nameof(siteAccessEvaluator));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _outboxWriter = outboxWriter;
     }
 
     private sealed record AuthContext(Guid TenantId, Guid UserId, Guid MembershipId, TenantMembershipRole Role);
@@ -332,6 +337,21 @@ public sealed class WorkOrderService : IWorkOrderService
                 command.TenantId, command.SystemActorUserId, "PreventiveWorkOrderGenerated", "None", wo.Status.ToString(),
                 $"Generated work order {wo.ReferenceNumber} ({wo.Id}) for PM schedule {command.ScheduleId} occurrence {command.OccurrenceId}", now));
 
+            _outboxWriter?.EnqueueWorkOrderEvent(
+                command.TenantId,
+                NotificationEventTypes.PreventiveWorkOrderGenerated,
+                $"pm:{command.ScheduleId}:occ:{command.OccurrenceId}",
+                wo.SiteId,
+                wo.Id,
+                wo.ReferenceNumber,
+                wo.Title,
+                wo.Priority.ToString(),
+                wo.Status.ToString(),
+                wo.AssignedToUserId,
+                command.SystemActorUserId,
+                command.CorrelationId,
+                now);
+
             await _dbContext.SaveChangesAsync(ct);
             var mapped = await MapWorkOrdersAsync(command.TenantId, new[] { wo }, ct);
             return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
@@ -459,6 +479,24 @@ public sealed class WorkOrderService : IWorkOrderService
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
                 ctx.TenantId, ctx.UserId, action.ToString(), prevStatus.ToString(), wo.Status.ToString(),
                 $"{action} work order {wo.ReferenceNumber} to {wo.AssignedToUserId} v{wo.Version}", now));
+
+            var notifEventType = prevAssignee.HasValue
+                ? NotificationEventTypes.WorkOrderReassigned
+                : NotificationEventTypes.WorkOrderAssigned;
+            _outboxWriter?.EnqueueWorkOrderEvent(
+                ctx.TenantId,
+                notifEventType,
+                $"wo:{wo.Id}:{notifEventType}:v{wo.Version}",
+                wo.SiteId,
+                wo.Id,
+                wo.ReferenceNumber,
+                wo.Title,
+                wo.Priority.ToString(),
+                wo.Status.ToString(),
+                wo.AssignedToUserId,
+                ctx.UserId,
+                correlationId,
+                now);
 
             await _dbContext.SaveChangesAsync(ct);
             var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
@@ -925,6 +963,21 @@ public sealed class WorkOrderService : IWorkOrderService
                 ctx.TenantId, ctx.UserId, "WorkOrderReopened", prevStatus.ToString(), wo.Status.ToString(),
                 $"Reopened work order {wo.ReferenceNumber} v{wo.Version}", now));
 
+            _outboxWriter?.EnqueueWorkOrderEvent(
+                ctx.TenantId,
+                NotificationEventTypes.WorkOrderReopened,
+                $"wo:{wo.Id}:reopen:v{wo.Version}",
+                wo.SiteId,
+                wo.Id,
+                wo.ReferenceNumber,
+                wo.Title,
+                wo.Priority.ToString(),
+                wo.Status.ToString(),
+                wo.AssignedToUserId,
+                ctx.UserId,
+                correlationId,
+                now);
+
             await _dbContext.SaveChangesAsync(ct);
             var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
             return WorkOrderOperationResult<WorkOrderResponse>.Ok(mapped[0]);
@@ -957,6 +1010,21 @@ public sealed class WorkOrderService : IWorkOrderService
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
                 ctx.TenantId, ctx.UserId, "WorkOrderCancelled", prevStatus.ToString(), wo.Status.ToString(),
                 $"Cancelled work order {wo.ReferenceNumber} v{wo.Version}", now));
+
+            _outboxWriter?.EnqueueWorkOrderEvent(
+                ctx.TenantId,
+                NotificationEventTypes.WorkOrderCancelled,
+                $"wo:{wo.Id}:cancel:v{wo.Version}",
+                wo.SiteId,
+                wo.Id,
+                wo.ReferenceNumber,
+                wo.Title,
+                wo.Priority.ToString(),
+                wo.Status.ToString(),
+                wo.AssignedToUserId,
+                ctx.UserId,
+                correlationId,
+                now);
 
             await _dbContext.SaveChangesAsync(ct);
             var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
@@ -1057,6 +1125,33 @@ public sealed class WorkOrderService : IWorkOrderService
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
                 ctx.TenantId, ctx.UserId, auditAction, prevStatus.ToString(), wo.Status.ToString(),
                 $"{auditAction} on {wo.ReferenceNumber} v{wo.Version}", now));
+
+            var mappedEventType = action switch
+            {
+                WorkOrderAction.Started => NotificationEventTypes.WorkOrderStarted,
+                WorkOrderAction.Held => NotificationEventTypes.WorkOrderOnHold,
+                WorkOrderAction.Resumed => NotificationEventTypes.WorkOrderResumed,
+                WorkOrderAction.ResolutionSubmitted => NotificationEventTypes.WorkOrderResolutionSubmitted,
+                WorkOrderAction.VerifiedAndClosed => NotificationEventTypes.WorkOrderVerifiedClosed,
+                _ => null
+            };
+            if (mappedEventType is not null)
+            {
+                _outboxWriter?.EnqueueWorkOrderEvent(
+                    ctx.TenantId,
+                    mappedEventType,
+                    $"wo:{wo.Id}:{mappedEventType}:v{wo.Version}",
+                    wo.SiteId,
+                    wo.Id,
+                    wo.ReferenceNumber,
+                    wo.Title,
+                    wo.Priority.ToString(),
+                    wo.Status.ToString(),
+                    wo.AssignedToUserId,
+                    ctx.UserId,
+                    correlationId,
+                    now);
+            }
 
             await _dbContext.SaveChangesAsync(ct);
             var mapped = await MapWorkOrdersAsync(ctx.TenantId, new[] { wo }, ct);
