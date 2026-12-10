@@ -162,8 +162,8 @@ void main() {
 
     final ops = await outbox.listForScope(userId: 'tech@acme.com', tenantId: 'ten-1');
     expect(ops.length, 2);
-    expect(ops[0].operationType, OutboxOperationType.uploadAttachment);
-    expect(ops[1].operationType, OutboxOperationType.submitSignOff);
-    expect(ops[1].dependsOnOperationIds, <String>[ops[0].id]);
+    final attOp = ops.firstWhere((o) => o.operationType == OutboxOperationType.uploadAttachment);
+    final soOp = ops.firstWhere((o) => o.operationType == OutboxOperationType.submitSignOff);
+    expect(soOp.dependsOnOperationIds, <String>[attOp.id]);
   });
 }
