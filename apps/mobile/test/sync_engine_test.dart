@@ -46,25 +46,28 @@ void main() {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         final ops = body['operations'] as List<dynamic>;
         expect(ops.length, 1);
-        expect(ops[0]['operationType'], 'AcknowledgeSafety');
-        return http.Response(
-          jsonEncode(<String, dynamic>{
-            'serverTimestampUtc': now.toIso8601String(),
-            'outcomes': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'idempotencyKey': 'idem-1',
-                'workOrderId': 'wo-1',
-                'operationType': 'AcknowledgeSafety',
-                'status': 'Acknowledged',
-                'replayed': false,
-                'httpStatusCode': 200,
-                'resultingVersion': 5,
-                'currentServerVersion': 5,
-              },
-            ],
-          }),
-          200,
-        );
+        final first = ops[0] as Map<String, dynamic>;
+        if (first['operationType'] == 'AcknowledgeSafety') {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'serverTimestampUtc': now.toIso8601String(),
+              'outcomes': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'idempotencyKey': 'idem-1',
+                  'workOrderId': 'wo-1',
+                  'operationType': 'AcknowledgeSafety',
+                  'status': 'Acknowledged',
+                  'replayed': false,
+                  'httpStatusCode': 200,
+                  'resultingVersion': 5,
+                  'currentServerVersion': 5,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode(<String, dynamic>{'detail': 'Temporary outage'}), 503);
       }
       return http.Response('{}', 404);
     });
@@ -262,15 +265,17 @@ void main() {
     final now = DateTime.utc(2026, 12, 10, 14, 30);
     final outbox = MemoryOutboxStore();
     final client = MockClient((http.Request req) async {
-      if (req.url.path == '/api/v1/auth/me') {
+      if (req.url.path == '/api/v1/tenants/me') {
         return http.Response(
-          jsonEncode(<String, dynamic>{
-            'userId': 'user-1',
-            'email': 'tech@acme.com',
-            'tenants': <Map<String, dynamic>>[
-              <String, dynamic>{'tenantId': 'ten-1', 'tenantSlug': 'acme', 'tenantName': 'Acme', 'role': 'Member'},
-            ],
-          }),
+          jsonEncode(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'tenantId': 'ten-1',
+              'tenantSlug': 'acme',
+              'tenantName': 'Acme',
+              'role': 'Member',
+              'isActive': true,
+            },
+          ]),
           200,
         );
       }

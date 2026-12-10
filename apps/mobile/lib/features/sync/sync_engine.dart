@@ -107,7 +107,7 @@ class SyncEngine extends ChangeNotifier {
         }
 
         try {
-          final requestBody = jsonEncode(<String, dynamic>{
+          final requestBody = <String, dynamic>{
             'operations': batchable.map((op) {
               return <String, dynamic>{
                 'idempotencyKey': op.idempotencyKey,
@@ -117,7 +117,7 @@ class SyncEngine extends ChangeNotifier {
                 'payload': jsonDecode(op.payloadJson),
               };
             }).toList(growable: false),
-          });
+          };
 
           final response = await _apiClient.authorizedRequest(
             'POST',
