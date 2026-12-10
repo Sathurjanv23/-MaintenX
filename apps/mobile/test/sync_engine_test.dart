@@ -269,11 +269,12 @@ void main() {
         return http.Response(
           jsonEncode(<Map<String, dynamic>>[
             <String, dynamic>{
+              'membershipId': 'mem-1',
               'tenantId': 'ten-1',
               'tenantSlug': 'acme',
-              'tenantName': 'Acme',
+              'tenantDisplayName': 'Acme',
               'role': 'Member',
-              'isActive': true,
+              'status': 'Active',
             },
           ]),
           200,
