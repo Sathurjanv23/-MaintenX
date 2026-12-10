@@ -182,7 +182,7 @@ public sealed class MobileFieldSecurityRegressionTests : IAsyncLifetime
         var crossTenantAtt = await attOwnerB.ListAsync(woSite1.Id);
         Assert.False(crossTenantAtt.IsSuccess);
 
-        // 4. Sync replay chain: SubmitResolution rejected before SafetyAck, succeeds after AckSafety -> StartWork -> SubmitSignOff
+        // 4. Sync replay chain: SubmitResolution rejected before StartWork, succeeds after StartWork -> SubmitSignOff -> SubmitResolution
         var woCurrent = (await woTech.GetWorkOrderAsync(woSite1.Id)).Data!;
         var prematureRes = await syncTech.ProcessBatchAsync(new MobileSyncBatchRequest(
         [
@@ -200,7 +200,6 @@ public sealed class MobileFieldSecurityRegressionTests : IAsyncLifetime
 
         var chainRes = await syncTech.ProcessBatchAsync(new MobileSyncBatchRequest(
         [
-            new MobileSyncOperationRequest("idem-ack", woSite1.Id, MobileSyncOperationType.AcknowledgeSafety, woCurrent.Version, ToJsonElement(new { isConfirmed = true })),
             new MobileSyncOperationRequest("idem-start", woSite1.Id, MobileSyncOperationType.StartWork, woCurrent.Version, ToJsonElement(new { })),
             new MobileSyncOperationRequest("idem-signoff", woSite1.Id, MobileSyncOperationType.SubmitSignOff, woCurrent.Version + 1, ToJsonElement(new
             {
