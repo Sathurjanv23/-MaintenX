@@ -1469,6 +1469,91 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_sign_off_work_orders_tenant_id_work_order_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.Notifications.NotificationOutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<int>("AttemptCount").HasColumnType("integer").HasColumnName("attempt_count");
+                    b.Property<string>("ClaimedByWorkerId").HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("claimed_by_worker_id");
+                    b.Property<string>("CorrelationId").HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("correlation_id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("event_type");
+                    b.Property<int>("EventVersion").HasColumnType("integer").HasColumnName("event_version");
+                    b.Property<string>("LastError").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("last_error");
+                    b.Property<DateTime?>("LeaseExpiresAtUtc").HasColumnType("timestamp with time zone").HasColumnName("lease_expires_at_utc");
+                    b.Property<int>("MaxAttempts").HasColumnType("integer").HasColumnName("max_attempts");
+                    b.Property<DateTime>("NextAttemptAtUtc").HasColumnType("timestamp with time zone").HasColumnName("next_attempt_at_utc");
+                    b.Property<string>("OccurrenceKey").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("occurrence_key");
+                    b.Property<string>("PayloadJson").IsRequired().HasMaxLength(16000).HasColumnType("character varying(16000)").HasColumnName("payload_json");
+                    b.Property<DateTime?>("ProcessedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("processed_at_utc");
+                    b.Property<Guid>("ResourceId").HasColumnType("uuid").HasColumnName("resource_id");
+                    b.Property<string>("ResourceType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("resource_type");
+                    b.Property<Guid?>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.HasKey("Id").HasName("pk_notification_outbox_events");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_notif_outbox_tenant_id");
+                    b.HasIndex("Status", "NextAttemptAtUtc").HasDatabaseName("ix_notif_outbox_status_next_attempt");
+                    b.HasIndex("TenantId", "OccurrenceKey").IsUnique().HasDatabaseName("ix_notif_outbox_tenant_occurrence_unique");
+                    b.ToTable("notification_outbox_events", "platform");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Notifications.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("Channel").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("channel");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("event_type");
+                    b.Property<bool>("IsEnabled").HasColumnType("boolean").HasColumnName("is_enabled");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<Guid>("UserId").HasColumnType("uuid").HasColumnName("user_id");
+                    b.HasKey("Id").HasName("pk_notification_preferences");
+                    b.HasIndex("TenantId", "UserId", "Channel", "EventType").IsUnique().HasDatabaseName("ix_notif_pref_tenant_user_channel_event_unique");
+                    b.ToTable("notification_preferences", "platform");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Notifications.NotificationDeliveryAttempt", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("AttemptedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("attempted_at_utc");
+                    b.Property<string>("Channel").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("channel");
+                    b.Property<string>("DeduplicationKey").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("deduplication_key");
+                    b.Property<string>("ErrorCode").HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("error_code");
+                    b.Property<string>("ErrorMessage").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("error_message");
+                    b.Property<Guid>("OutboxEventId").HasColumnType("uuid").HasColumnName("outbox_event_id");
+                    b.Property<string>("ProviderMessageId").HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("provider_message_id");
+                    b.Property<Guid>("RecipientUserId").HasColumnType("uuid").HasColumnName("recipient_user_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.HasKey("Id").HasName("pk_notification_delivery_attempts");
+                    b.HasIndex("TenantId", "DeduplicationKey").IsUnique().HasDatabaseName("ix_notif_delivery_tenant_dedup_unique");
+                    b.HasIndex("TenantId", "OutboxEventId").HasDatabaseName("ix_notif_delivery_tenant_outbox");
+                    b.ToTable("notification_delivery_attempts", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Notifications.NotificationOutboxEvent", null).WithMany().HasForeignKey("TenantId", "OutboxEventId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_notif_delivery_outbox_tenant_id_outbox_event_id");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Notifications.TenantNotification", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("event_type");
+                    b.Property<bool>("IsRead").HasColumnType("boolean").HasColumnName("is_read");
+                    b.Property<string>("Message").IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("message");
+                    b.Property<Guid>("OutboxEventId").HasColumnType("uuid").HasColumnName("outbox_event_id");
+                    b.Property<DateTime?>("ReadAtUtc").HasColumnType("timestamp with time zone").HasColumnName("read_at_utc");
+                    b.Property<Guid>("RecipientUserId").HasColumnType("uuid").HasColumnName("recipient_user_id");
+                    b.Property<Guid>("ResourceId").HasColumnType("uuid").HasColumnName("resource_id");
+                    b.Property<string>("ResourceType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("resource_type");
+                    b.Property<string>("Severity").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("severity");
+                    b.Property<Guid?>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("Title").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("title");
+                    b.HasKey("Id").HasName("pk_tenant_notifications");
+                    b.HasIndex("TenantId", "OutboxEventId").HasDatabaseName("ix_tenant_notif_tenant_outbox");
+                    b.HasIndex("TenantId", "RecipientUserId", "IsRead", "CreatedAtUtc").HasDatabaseName("ix_tenant_notif_recipient_read_created");
+                    b.ToTable("tenant_notifications", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Notifications.NotificationOutboxEvent", null).WithMany().HasForeignKey("TenantId", "OutboxEventId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_notif_outbox_tenant_id_outbox_event_id");
+                });
+
 #pragma warning restore 612, 618
         }
     }

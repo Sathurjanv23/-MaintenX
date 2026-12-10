@@ -141,6 +141,26 @@ public class MaintenXDbContext : DbContext
     public DbSet<WorkOrderSignOff> WorkOrderSignOffs => Set<WorkOrderSignOff>();
 
     /// <summary>
+    /// Transactional notification outbox events awaiting worker dispatch.
+    /// </summary>
+    public DbSet<NotificationOutboxEvent> NotificationOutboxEvents => Set<NotificationOutboxEvent>();
+
+    /// <summary>
+    /// In-app tenant notifications delivered to authorized recipients.
+    /// </summary>
+    public DbSet<TenantNotification> TenantNotifications => Set<TenantNotification>();
+
+    /// <summary>
+    /// Per-recipient, per-channel notification delivery audit and deduplication attempts.
+    /// </summary>
+    public DbSet<NotificationDeliveryAttempt> NotificationDeliveryAttempts => Set<NotificationDeliveryAttempt>();
+
+    /// <summary>
+    /// Per-user, per-channel notification opt-in/opt-out preferences.
+    /// </summary>
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+
+    /// <summary>
     /// Durable per-item checklist execution records for work orders.
     /// </summary>
     public DbSet<WorkOrderChecklistExecution> WorkOrderChecklistExecutions => Set<WorkOrderChecklistExecution>();
