@@ -27,6 +27,8 @@ class AttachmentRepository {
   final DateTime Function() _clockUtc;
   final DirectoryProvider _privateDirectoryProvider;
 
+  MaintenXApiClient get apiClient => _apiClient;
+
   /// Strips JPEG APP1 (EXIF/XMP) and APP2..APP15 metadata segments while preserving
   /// image frames, quantization tables, Huffman tables, and entropy-coded scan data.
   static Uint8List stripJpegExif(Uint8List bytes) {

@@ -136,6 +136,11 @@ public class MaintenXDbContext : DbContext
     public DbSet<WorkOrderAttachment> WorkOrderAttachments => Set<WorkOrderAttachment>();
 
     /// <summary>
+    /// Immutable customer sign-off records for work orders.
+    /// </summary>
+    public DbSet<WorkOrderSignOff> WorkOrderSignOffs => Set<WorkOrderSignOff>();
+
+    /// <summary>
     /// Durable per-item checklist execution records for work orders.
     /// </summary>
     public DbSet<WorkOrderChecklistExecution> WorkOrderChecklistExecutions => Set<WorkOrderChecklistExecution>();

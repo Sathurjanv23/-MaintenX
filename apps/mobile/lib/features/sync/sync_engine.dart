@@ -420,8 +420,9 @@ class SyncEngine extends ChangeNotifier {
         return 'UpsertChecklistItem';
       case OutboxOperationType.submitResolution:
         return 'SubmitResolution';
-      case OutboxOperationType.uploadAttachment:
       case OutboxOperationType.submitSignOff:
+        return 'SubmitSignOff';
+      case OutboxOperationType.uploadAttachment:
         return null;
     }
   }
