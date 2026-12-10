@@ -157,9 +157,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'Offline Customer');
-    await tester.tap(find.text('Confirm Sign-Off'));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Confirm Sign-Off'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    await tester.pump();
 
     final ops = await outbox.listForScope(userId: 'tech@acme.com', tenantId: 'ten-1');
     expect(ops.length, 2);
