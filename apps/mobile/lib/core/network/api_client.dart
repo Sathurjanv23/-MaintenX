@@ -183,6 +183,52 @@ class MaintenXApiClient {
     return res;
   }
 
+  Future<http.Response> authorizedBinaryPut(
+    String path, {
+    required String tenantId,
+    required String contentType,
+    required List<int> bytes,
+  }) async {
+    var session = await tokenStorage.readSession();
+    if (session == null) {
+      throw ApiException('Session expired. Please sign in again.', statusCode: 401);
+    }
+
+    if (!_clockUtc().isBefore(session.expiresAtUtc.subtract(const Duration(seconds: 15)))) {
+      session = await refreshSingleFlight();
+      if (session == null) {
+        throw ApiException('Session expired. Please sign in again.', statusCode: 401);
+      }
+    }
+
+    Future<http.Response> sendBinary(String token) {
+      return _httpClient
+          .put(
+            _uri(path),
+            headers: <String, String>{
+              'Authorization': 'Bearer $token',
+              'X-Tenant-Id': tenantId,
+              'Content-Type': contentType,
+            },
+            body: bytes,
+          )
+          .timeout(AppConfig.requestTimeout);
+    }
+
+    var res = await sendBinary(session.accessToken);
+    if (res.statusCode == 401) {
+      final rotated = await refreshSingleFlight();
+      if (rotated == null) {
+        throw ApiException('Session expired or revoked. Please sign in again.', statusCode: 401);
+      }
+      res = await sendBinary(rotated.accessToken);
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _parseError(res);
+    }
+    return res;
+  }
+
   Future<http.Response> _send(
     String method,
     String path,

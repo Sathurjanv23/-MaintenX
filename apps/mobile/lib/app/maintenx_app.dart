@@ -54,6 +54,7 @@ class _MaintenXAppState extends State<MaintenXApp> {
                 authController: auth,
                 workOrderRepository: widget.dependencies.workOrderRepository,
                 assetRepository: widget.dependencies.assetRepository,
+                attachmentRepository: widget.dependencies.attachmentRepository,
                 syncEngine: widget.dependencies.syncEngine,
               );
           }

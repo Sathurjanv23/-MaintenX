@@ -5,6 +5,7 @@ import '../storage/offline_store.dart';
 import '../storage/secure_token_storage.dart';
 import '../../features/assets/asset_repository.dart';
 import '../../features/auth/auth_controller.dart';
+import '../../features/evidence/attachment_repository.dart';
 import '../../features/sync/outbox_store.dart';
 import '../../features/sync/sync_engine.dart';
 import '../../features/workorders/work_order_repository.dart';
@@ -47,10 +48,16 @@ class AppDependencies {
       offlineStore: this.offlineStore,
       clockUtc: this.clockUtc,
     );
+    attachmentRepository = AttachmentRepository(
+      apiClient: apiClient,
+      outboxStore: this.outboxStore,
+      clockUtc: this.clockUtc,
+    );
     syncEngine = SyncEngine(
       apiClient: apiClient,
       outboxStore: this.outboxStore,
       workOrderRepository: workOrderRepository,
+      attachmentRepository: attachmentRepository,
       clockUtc: this.clockUtc,
     );
   }
@@ -64,5 +71,6 @@ class AppDependencies {
   late final AuthController authController;
   late final WorkOrderRepository workOrderRepository;
   late final AssetRepository assetRepository;
+  late final AttachmentRepository attachmentRepository;
   late final SyncEngine syncEngine;
 }
