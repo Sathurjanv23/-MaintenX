@@ -101,11 +101,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Resolution Summary'), 'Replaced belt and tested');
-    final submitBtn = find.text('Submit Resolution');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Submit Resolution');
     await tester.ensureVisible(submitBtn);
+    await tester.pumpAndSettle();
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
     expect(find.text('Completion pending synchronization'), findsOneWidget);
 
     final ops = await outbox.listForScope(userId: 'tech@acme.com', tenantId: 'ten-1');
