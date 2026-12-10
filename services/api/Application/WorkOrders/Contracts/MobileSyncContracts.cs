@@ -9,7 +9,8 @@ public enum MobileSyncOperationType
     PutOnHold = 3,
     ResumeWork = 4,
     UpsertChecklistItem = 5,
-    SubmitResolution = 6
+    SubmitResolution = 6,
+    SubmitSignOff = 7
 }
 
 public sealed record MobileSyncOperationRequest(

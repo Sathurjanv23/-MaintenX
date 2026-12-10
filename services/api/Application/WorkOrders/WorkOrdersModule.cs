@@ -217,6 +217,58 @@ public sealed class WorkOrdersModule : IModule
             if (req is null) return MissingBodyProblem(httpContext);
             return MapResult(httpContext, await service.CancelWorkOrderAsync(id, req, httpContext.TraceIdentifier, ct));
         }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersManage);
+
+        group.MapGet("/{workOrderId}/attachments", async (string workOrderId, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
+            return MapResult(httpContext, await attachmentService.ListAsync(id, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapPost("/{workOrderId}/attachments/initiate", async (string workOrderId, [FromBody] InitiateAttachmentUploadRequest? req, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var id)) return InvalidIdProblem(httpContext, "work order");
+            if (req is null) return MissingBodyProblem(httpContext);
+            var res = await attachmentService.InitiateUploadAsync(id, req, ct);
+            return res.IsSuccess
+                ? Results.Created($"/api/v1/work-orders/{id}/attachments/{res.Data!.Id}", res.Data)
+                : MapResult(httpContext, res);
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
+
+        group.MapPut("/{workOrderId}/attachments/{attachmentId}/content", async (string workOrderId, string attachmentId, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            if (!TryParseId(attachmentId, out var attId)) return InvalidIdProblem(httpContext, "attachment");
+            return MapResult(httpContext, await attachmentService.UploadContentAsync(woId, attId, httpContext.Request.Body, httpContext.Request.ContentLength, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
+
+        group.MapPost("/{workOrderId}/attachments/{attachmentId}/finalize", async (string workOrderId, string attachmentId, [FromBody] FinalizeAttachmentUploadRequest? req, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            if (!TryParseId(attachmentId, out var attId)) return InvalidIdProblem(httpContext, "attachment");
+            return MapResult(httpContext, await attachmentService.FinalizeUploadAsync(woId, attId, req, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
+
+        group.MapGet("/{workOrderId}/attachments/{attachmentId}/download", async (string workOrderId, string attachmentId, IWorkOrderAttachmentService attachmentService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            if (!TryParseId(attachmentId, out var attId)) return InvalidIdProblem(httpContext, "attachment");
+            var res = await attachmentService.OpenDownloadAsync(woId, attId, ct);
+            if (!res.IsSuccess) return MapResult(httpContext, res);
+            return Results.File(res.Data.Content, res.Data.ContentType, res.Data.FileName);
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapGet("/{workOrderId}/sign-off", async (string workOrderId, IWorkOrderSignOffService signOffService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            return MapResult(httpContext, await signOffService.GetSignOffAsync(woId, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersRead);
+
+        group.MapPost("/{workOrderId}/sign-off", async (string workOrderId, [FromBody] SubmitWorkOrderSignOffRequest? req, IWorkOrderSignOffService signOffService, HttpContext httpContext, CancellationToken ct) =>
+        {
+            if (!TryParseId(workOrderId, out var woId)) return InvalidIdProblem(httpContext, "work order");
+            if (req is null) return MissingBodyProblem(httpContext);
+            return MapResult(httpContext, await signOffService.SubmitSignOffAsync(woId, req, ct));
+        }).RequireTenantPermission(PermissionCatalog.Tenant.WorkOrdersComplete);
     }
 
     private static bool TryParseId(string raw, out Guid id) =>

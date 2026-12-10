@@ -7,6 +7,10 @@ import '../assets/asset_repository.dart';
 import '../assets/asset_scanner_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
+import '../evidence/attachment_repository.dart';
+import '../sync/outbox_store.dart';
+import '../sync/sync_center_screen.dart';
+import '../sync/sync_engine.dart';
 import '../workorders/work_order_detail_screen.dart';
 import '../workorders/work_order_models.dart';
 import '../workorders/work_order_repository.dart';
@@ -17,11 +21,17 @@ class TechnicianDashboardScreen extends StatefulWidget {
     required this.authController,
     required this.workOrderRepository,
     this.assetRepository,
+    this.attachmentRepository,
+    this.outboxStore,
+    this.syncEngine,
   });
 
   final AuthController authController;
   final WorkOrderRepository workOrderRepository;
   final AssetRepository? assetRepository;
+  final AttachmentRepository? attachmentRepository;
+  final OutboxStore? outboxStore;
+  final SyncEngine? syncEngine;
 
   @override
   State<TechnicianDashboardScreen> createState() => _TechnicianDashboardScreenState();
@@ -130,6 +140,31 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           ],
         ),
         actions: <Widget>[
+          if (widget.syncEngine != null)
+            ListenableBuilder(
+              listenable: widget.syncEngine!,
+              builder: (BuildContext context, _) {
+                final pending = widget.syncEngine!.pendingCount;
+                return IconButton(
+                  tooltip: 'Sync Center',
+                  icon: Badge(
+                    isLabelVisible: pending > 0,
+                    label: Text('$pending'),
+                    child: const Icon(Icons.sync_rounded),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SyncCenterScreen(
+                          authController: widget.authController,
+                          syncEngine: widget.syncEngine!,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           if (widget.assetRepository != null && ws != null)
             IconButton(
               tooltip: 'Scan Asset Tag',
@@ -159,7 +194,18 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
       ),
       body: Column(
         children: <Widget>[
-          OfflineBanner(isOffline: _isOffline, pendingSyncCount: 0),
+          if (widget.syncEngine != null)
+            ListenableBuilder(
+              listenable: widget.syncEngine!,
+              builder: (BuildContext context, _) {
+                return OfflineBanner(
+                  isOffline: _isOffline,
+                  pendingSyncCount: widget.syncEngine!.pendingCount,
+                );
+              },
+            )
+          else
+            OfflineBanner(isOffline: _isOffline, pendingSyncCount: 0),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
@@ -247,6 +293,9 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                                               workOrderId: wo.id,
                                               initialWorkOrder: wo,
                                               workOrderRepository: widget.workOrderRepository,
+                                              attachmentRepository: widget.attachmentRepository,
+                                              outboxStore: widget.outboxStore,
+                                              userId: widget.authController.session?.email,
                                             ),
                                           ),
                                         );

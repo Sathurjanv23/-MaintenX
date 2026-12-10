@@ -1,6 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/status_badge.dart';
+import '../auth/auth_models.dart';
+import '../evidence/attachment_repository.dart';
+import '../evidence/photo_evidence_section.dart';
+import '../evidence/signature_pad_section.dart';
+import '../sync/outbox_models.dart';
+import '../sync/outbox_store.dart';
 import 'work_order_models.dart';
 import 'work_order_repository.dart';
 
@@ -10,12 +17,18 @@ class WorkOrderDetailScreen extends StatefulWidget {
     required this.tenantId,
     required this.workOrderId,
     required this.workOrderRepository,
+    this.attachmentRepository,
+    this.outboxStore,
+    this.userId,
     this.initialWorkOrder,
   });
 
   final String tenantId;
   final String workOrderId;
   final WorkOrderRepository workOrderRepository;
+  final AttachmentRepository? attachmentRepository;
+  final OutboxStore? outboxStore;
+  final String? userId;
   final MobileWorkOrder? initialWorkOrder;
 
   @override
@@ -33,6 +46,7 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
   WorkOrderSafetyStatus? _safetyStatus;
   bool _isLoading = false;
   bool _isMutating = false;
+  bool _completionPendingSync = false;
   String? _error;
 
   @override
@@ -57,6 +71,7 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
       _error = null;
     });
     try {
+      await _refreshPendingCompletionState();
       final results = await Future.wait<dynamic>(<Future<dynamic>>[
         widget.workOrderRepository.getWorkOrder(
           tenantId: widget.tenantId,
@@ -84,6 +99,93 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _refreshPendingCompletionState() async {
+    final store = widget.outboxStore;
+    final uid = widget.userId;
+    if (store == null || uid == null || uid.isEmpty) return;
+    final ops = await store.listForScope(userId: uid, tenantId: widget.tenantId);
+    final pending = ops.any((o) =>
+        o.workOrderId == widget.workOrderId &&
+        o.operationType == OutboxOperationType.submitResolution &&
+        o.isPendingForSync);
+    if (mounted) {
+      setState(() => _completionPendingSync = pending);
+    }
+  }
+
+  Future<void> _submitResolutionWithOfflineFallback(MobileWorkOrder wo) async {
+    final summary = _resolutionController.text.trim();
+    final laborMinutes = int.tryParse(_laborMinutesController.text) ?? 0;
+    final laborCost = double.tryParse(_laborCostController.text) ?? 0;
+    final partsCost = double.tryParse(_partsCostController.text) ?? 0;
+
+    setState(() {
+      _isMutating = true;
+      _error = null;
+    });
+    try {
+      await widget.workOrderRepository.submitResolution(
+        tenantId: widget.tenantId,
+        workOrderId: wo.id,
+        resolutionSummary: summary,
+        laborMinutes: laborMinutes,
+        laborCost: laborCost,
+        partsCost: partsCost,
+        expectedVersion: wo.version,
+      );
+      await _loadDetails();
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.message);
+      }
+    } catch (e) {
+      final store = widget.outboxStore;
+      final uid = widget.userId;
+      if (store != null && uid != null && uid.isNotEmpty) {
+        final existingOps = await store.listForScope(userId: uid, tenantId: widget.tenantId);
+        final priorIds = existingOps
+            .where((o) => o.workOrderId == wo.id && o.isPendingForSync)
+            .map((o) => o.id)
+            .toList(growable: false);
+        final now = DateTime.now().toUtc();
+        final opId = 'res-${now.microsecondsSinceEpoch}';
+        await store.enqueue(
+          OutboxOperation(
+            id: opId,
+            idempotencyKey: 'idem-$opId',
+            userId: uid,
+            tenantId: widget.tenantId,
+            workOrderId: wo.id,
+            operationType: OutboxOperationType.submitResolution,
+            payloadSchemaVersion: 1,
+            expectedResourceVersion: wo.version,
+            dependsOnOperationIds: priorIds,
+            payloadJson: jsonEncode(<String, dynamic>{
+              'expectedVersion': wo.version,
+              'resolutionSummary': summary,
+              'laborMinutes': laborMinutes,
+              'laborCost': laborCost,
+              'partsCost': partsCost,
+            }),
+            createdAtUtc: now,
+          ),
+        );
+        if (mounted) {
+          setState(() {
+            _completionPendingSync = true;
+            _error = null;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isMutating = false);
+      }
     }
   }
 
@@ -129,6 +231,20 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
               padding: const EdgeInsets.all(16),
               children: <Widget>[
                 if (_isLoading || _isMutating) const LinearProgressIndicator(),
+                if (_completionPendingSync)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.amber.shade300),
+                    ),
+                    child: const Text(
+                      'Completion pending synchronization',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                    ),
+                  ),
                 if (_error != null)
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),
@@ -345,15 +461,7 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
                           ElevatedButton.icon(
                             onPressed: _isMutating
                                 ? null
-                                : () => _runMutation(() => widget.workOrderRepository.submitResolution(
-                                      tenantId: widget.tenantId,
-                                      workOrderId: wo.id,
-                                      resolutionSummary: _resolutionController.text.trim(),
-                                      laborMinutes: int.tryParse(_laborMinutesController.text) ?? 0,
-                                      laborCost: double.tryParse(_laborCostController.text) ?? 0,
-                                      partsCost: double.tryParse(_partsCostController.text) ?? 0,
-                                      expectedVersion: wo.version,
-                                    )),
+                                : () => _submitResolutionWithOfflineFallback(wo),
                             icon: const Icon(Icons.check_circle_outline_rounded),
                             label: const Text('Submit Resolution'),
                             style: ElevatedButton.styleFrom(
@@ -364,6 +472,26 @@ class _WorkOrderDetailScreenState extends State<WorkOrderDetailScreen> {
                         ],
                       ),
                     ),
+                  ),
+                ],
+                if (widget.attachmentRepository != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  PhotoEvidenceSection(
+                    tenantId: widget.tenantId,
+                    workOrderId: wo.id,
+                    expectedVersion: wo.version,
+                    attachmentRepository: widget.attachmentRepository!,
+                    userId: widget.userId,
+                  ),
+                  const SizedBox(height: 12),
+                  SignaturePadSection(
+                    tenantId: widget.tenantId,
+                    workOrderId: wo.id,
+                    expectedVersion: wo.version,
+                    apiClient: widget.attachmentRepository!.apiClient,
+                    attachmentRepository: widget.attachmentRepository!,
+                    outboxStore: widget.outboxStore,
+                    userId: widget.userId,
                   ),
                 ],
                 if (wo.status == 'PendingVerification')
