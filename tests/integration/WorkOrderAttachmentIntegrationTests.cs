@@ -138,7 +138,7 @@ public sealed class WorkOrderAttachmentIntegrationTests : IAsyncLifetime
             "Photo Evidence WO", "Check leak", WorkOrderCategory.Mechanical, WorkOrderPriority.High, siteId, null, null, null, null, null, null, null));
         Assert.True(woRes.IsSuccess);
         var woId = woRes.Data!.Id;
-        var assignRes = await woOwner.AssignWorkOrderAsync(woId, new AssignWorkOrderRequest(woRes.Data.Version, tech.Id));
+        var assignRes = await woOwner.AssignWorkOrderAsync(woId, new AssignWorkOrderRequest(tech.Id, woRes.Data.Version));
         Assert.True(assignRes.IsSuccess);
 
         var storage = CreateStorage();
