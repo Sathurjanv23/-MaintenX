@@ -45,6 +45,12 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 table: "mobile_sync_operation_receipts",
                 columns: new[] { "tenant_id", "actor_user_id", "idempotency_key" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_mobile_sync_operation_receipts_tenant_id_work_order_id",
+                schema: "platform",
+                table: "mobile_sync_operation_receipts",
+                columns: new[] { "tenant_id", "work_order_id" });
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

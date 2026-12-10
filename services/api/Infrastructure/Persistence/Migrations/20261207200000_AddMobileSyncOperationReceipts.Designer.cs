@@ -1416,6 +1416,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
                     b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
                     b.HasKey("Id").HasName("pk_mobile_sync_operation_receipts");
+                    b.HasIndex("TenantId", "WorkOrderId").HasDatabaseName("ix_mobile_sync_operation_receipts_tenant_id_work_order_id");
                     b.HasIndex("TenantId", "ActorUserId", "IdempotencyKey").IsUnique().HasDatabaseName("ix_mob_sync_receipt_tenant_actor_idem_unique");
                     b.ToTable("mobile_sync_operation_receipts", "platform");
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_mob_sync_receipt_work_orders_tenant_id_work_order_id");

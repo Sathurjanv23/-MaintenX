@@ -29,6 +29,9 @@ public sealed class MobileSyncOperationReceiptConfiguration : IEntityTypeConfigu
             .IsUnique()
             .HasDatabaseName("ix_mob_sync_receipt_tenant_actor_idem_unique");
 
+        builder.HasIndex(e => new { e.TenantId, e.WorkOrderId })
+            .HasDatabaseName("ix_mobile_sync_operation_receipts_tenant_id_work_order_id");
+
         builder.HasOne<WorkOrder>()
             .WithMany()
             .HasForeignKey(e => new { e.TenantId, e.WorkOrderId })
