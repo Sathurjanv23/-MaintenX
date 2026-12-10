@@ -1399,6 +1399,27 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_safety_ack_work_orders_tenant_id_work_order_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.WorkOrders.MobileSyncOperationReceipt", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<int>("HttpStatusCode").HasColumnType("integer").HasColumnName("http_status_code");
+                    b.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("idempotency_key");
+                    b.Property<string>("OperationType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("operation_type");
+                    b.Property<string>("PayloadHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("payload_hash");
+                    b.Property<DateTime>("ProcessedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("processed_at_utc");
+                    b.Property<string>("ResponseJson").IsRequired().HasMaxLength(8000).HasColumnType("character varying(8000)").HasColumnName("response_json");
+                    b.Property<long?>("ResultingVersion").HasColumnType("bigint").HasColumnName("resulting_version");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_mobile_sync_operation_receipts");
+                    b.HasIndex("TenantId", "WorkOrderId").HasDatabaseName("ix_mobile_sync_operation_receipts_tenant_id_work_order_id");
+                    b.HasIndex("TenantId", "ActorUserId", "IdempotencyKey").IsUnique().HasDatabaseName("ix_mob_sync_receipt_tenant_actor_idem_unique");
+                    b.ToTable("mobile_sync_operation_receipts", "platform");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_mob_sync_receipt_work_orders_tenant_id_work_order_id");
+                });
+
 #pragma warning restore 612, 618
         }
     }
