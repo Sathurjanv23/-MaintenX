@@ -100,26 +100,37 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         var userB = Guid.NewGuid();
         var now = DateTime.UtcNow;
 
+        var outboxA1 = NotificationOutboxEvent.Create(
+            tenantA, NotificationEventTypes.WorkOrderAssigned, 1,
+            $"inbox-a1-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 3);
+        var outboxA2 = NotificationOutboxEvent.Create(
+            tenantA, NotificationEventTypes.WorkOrderStarted, 1,
+            $"inbox-a2-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 3);
+        var outboxB1 = NotificationOutboxEvent.Create(
+            tenantB, NotificationEventTypes.WorkOrderAssigned, 1,
+            $"inbox-b1-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 3);
+
         await using (var db = CreateDbContext())
         using (db.CreatePrivilegedTenantBypassScope("Seed notifications API inbox test"))
         {
+            db.NotificationOutboxEvents.AddRange(outboxA1, outboxA2, outboxB1);
             db.TenantNotifications.AddRange(
                 TenantNotification.Create(
-                    tenantA, userA, null, Guid.NewGuid(),
+                    tenantA, userA, null, outboxA1.Id,
                     NotificationEventTypes.WorkOrderAssigned, "Info",
-                    "WO-1 Assigned", "Pump repair assigned.", "WorkOrder", Guid.NewGuid(), now.AddMinutes(-5)),
+                    "WO-1 Assigned", "Pump repair assigned.", "WorkOrder", outboxA1.ResourceId, now.AddMinutes(-5)),
                 TenantNotification.Create(
-                    tenantA, userA, null, Guid.NewGuid(),
+                    tenantA, userA, null, outboxA2.Id,
                     NotificationEventTypes.WorkOrderStarted, "Info",
-                    "WO-1 Started", "Technician started work.", "WorkOrder", Guid.NewGuid(), now.AddMinutes(-2)),
+                    "WO-1 Started", "Technician started work.", "WorkOrder", outboxA2.ResourceId, now.AddMinutes(-2)),
                 TenantNotification.Create(
-                    tenantA, userB, null, Guid.NewGuid(),
+                    tenantA, userB, null, outboxA1.Id,
                     NotificationEventTypes.WorkOrderAssigned, "Info",
-                    "WO-2 Assigned", "User B notification.", "WorkOrder", Guid.NewGuid(), now.AddMinutes(-1)),
+                    "WO-2 Assigned", "User B notification.", "WorkOrder", outboxA1.ResourceId, now.AddMinutes(-1)),
                 TenantNotification.Create(
-                    tenantB, userA, null, Guid.NewGuid(),
+                    tenantB, userA, null, outboxB1.Id,
                     NotificationEventTypes.WorkOrderAssigned, "Info",
-                    "WO-3 Tenant B", "Other tenant notification.", "WorkOrder", Guid.NewGuid(), now));
+                    "WO-3 Tenant B", "Other tenant notification.", "WorkOrder", outboxB1.ResourceId, now));
             await db.SaveChangesAsync();
         }
 
