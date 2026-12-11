@@ -176,13 +176,13 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
 
         var deadOutbox = NotificationOutboxEvent.Create(
             tenantId, NotificationEventTypes.WorkOrderAssigned, 1,
-            $"dead-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, 1, now);
+            $"dead-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 1);
         deadOutbox.RecordFailure("SMTP_DOWN", now, now.AddMinutes(1));
         Assert.Equal(NotificationOutboxStatus.DeadLettered, deadOutbox.Status);
 
         var activeOutbox = NotificationOutboxEvent.Create(
             tenantId, NotificationEventTypes.WorkOrderStarted, 1,
-            $"pending-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, 3, now);
+            $"pending-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 3);
 
         await using (var db = CreateDbContext())
         {
