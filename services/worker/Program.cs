@@ -1,5 +1,6 @@
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.MaintenanceSchedules;
+using MaintenX.Api.Application.Notifications;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.WorkOrders;
 using MaintenX.Api.Infrastructure.Persistence;
@@ -13,6 +14,7 @@ builder.Services.AddMaintenXTenancy();
 builder.Services.AddMaintenXAuthorization();
 builder.Services.AddWorkOrdersModule();
 builder.Services.AddMaintenanceSchedulesCore();
+builder.Services.AddNotificationsCore();
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
