@@ -59,8 +59,23 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         }
     }
 
-    private MaintenXDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<MaintenXDbContext>().UseNpgsql(_isolatedConnectionString).Options);
+    private MaintenXDbContext CreateDbContext(ITenantContextAccessor? accessor = null) =>
+        new(new DbContextOptionsBuilder<MaintenXDbContext>().UseNpgsql(_isolatedConnectionString).Options, accessor);
+
+    private MaintenXDbContext CreateTenantDbContext(Guid tenantId, Guid userId, Guid membershipId, TenantMembershipRole role)
+    {
+        var accessor = new TenantContextAccessor();
+        accessor.SetContext(new TenantContext(
+            tenantId,
+            $"org-{tenantId:N}"[..16],
+            "Test Org",
+            userId,
+            membershipId,
+            role,
+            TenantMembershipStatus.Active,
+            DateTime.UtcNow));
+        return CreateDbContext(accessor);
+    }
 
     private sealed class StubEvaluator(Guid tenantId, Guid userId, Guid membershipId, TenantMembershipRole role) : ITenantPermissionEvaluator
     {
@@ -86,6 +101,7 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         var now = DateTime.UtcNow;
 
         await using (var db = CreateDbContext())
+        using (db.CreatePrivilegedTenantBypassScope("Seed notifications API inbox test"))
         {
             db.TenantNotifications.AddRange(
                 TenantNotification.Create(
@@ -107,7 +123,7 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
-        await using var userADb = CreateDbContext();
+        await using var userADb = CreateTenantDbContext(tenantA, userA, Guid.NewGuid(), TenantMembershipRole.Member);
         var userAService = new NotificationInboxService(
             new StubEvaluator(tenantA, userA, Guid.NewGuid(), TenantMembershipRole.Member),
             userADb,
@@ -122,7 +138,7 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         var userANotifId = listRes.Data.Items[0].Id;
 
         // Cross-user isolation: User B cannot see or mark User A's notification read
-        await using var userBDb = CreateDbContext();
+        await using var userBDb = CreateTenantDbContext(tenantA, userB, Guid.NewGuid(), TenantMembershipRole.Owner);
         var userBService = new NotificationInboxService(
             new StubEvaluator(tenantA, userB, Guid.NewGuid(), TenantMembershipRole.Owner),
             userBDb,
@@ -133,7 +149,7 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         Assert.Equal(NotificationOperationErrorKind.NotFound, crossUserMark.ErrorKind);
 
         // Cross-tenant isolation: User A in Tenant B cannot mark Tenant A's notification read
-        await using var tenantBDb = CreateDbContext();
+        await using var tenantBDb = CreateTenantDbContext(tenantB, userA, Guid.NewGuid(), TenantMembershipRole.Owner);
         var tenantBService = new NotificationInboxService(
             new StubEvaluator(tenantB, userA, Guid.NewGuid(), TenantMembershipRole.Owner),
             tenantBDb,
@@ -185,12 +201,13 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
             $"pending-{Guid.NewGuid():N}", null, "WorkOrder", Guid.NewGuid(), "{}", null, now, 3);
 
         await using (var db = CreateDbContext())
+        using (db.CreatePrivilegedTenantBypassScope("Seed notifications API preferences test"))
         {
             db.NotificationOutboxEvents.AddRange(deadOutbox, activeOutbox);
             await db.SaveChangesAsync();
         }
 
-        await using var memberDb = CreateDbContext();
+        await using var memberDb = CreateTenantDbContext(tenantId, memberId, Guid.NewGuid(), TenantMembershipRole.Member);
         var memberService = new NotificationInboxService(
             new StubEvaluator(tenantId, memberId, Guid.NewGuid(), TenantMembershipRole.Member),
             memberDb,
@@ -221,7 +238,7 @@ public sealed class NotificationsApiIntegrationTests : IAsyncLifetime
         Assert.False(memberRequeue.IsSuccess);
 
         // Admin can requeue dead-lettered outbox event
-        await using var adminDb = CreateDbContext();
+        await using var adminDb = CreateTenantDbContext(tenantId, adminId, Guid.NewGuid(), TenantMembershipRole.Administrator);
         var adminService = new NotificationInboxService(
             new StubEvaluator(tenantId, adminId, Guid.NewGuid(), TenantMembershipRole.Administrator),
             adminDb,
