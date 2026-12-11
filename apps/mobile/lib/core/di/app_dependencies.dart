@@ -6,6 +6,7 @@ import '../storage/secure_token_storage.dart';
 import '../../features/assets/asset_repository.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/evidence/attachment_repository.dart';
+import '../../features/notifications/notification_repository.dart';
 import '../../features/sync/outbox_store.dart';
 import '../../features/sync/sync_engine.dart';
 import '../../features/workorders/work_order_repository.dart';
@@ -60,6 +61,7 @@ class AppDependencies {
       attachmentRepository: attachmentRepository,
       clockUtc: this.clockUtc,
     );
+    notificationRepository = NotificationRepository(apiClient: apiClient);
   }
 
   final String apiBaseUrl;
@@ -73,4 +75,5 @@ class AppDependencies {
   late final AssetRepository assetRepository;
   late final AttachmentRepository attachmentRepository;
   late final SyncEngine syncEngine;
+  late final NotificationRepository notificationRepository;
 }
