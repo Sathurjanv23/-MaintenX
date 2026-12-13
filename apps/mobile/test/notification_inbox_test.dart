@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:maintenx_mobile/core/di/app_dependencies.dart';
 import 'package:maintenx_mobile/core/storage/secure_token_storage.dart';
+import 'package:maintenx_mobile/features/auth/auth_models.dart';
 import 'package:maintenx_mobile/features/dashboard/technician_dashboard_screen.dart';
 import 'package:maintenx_mobile/features/notifications/notification_inbox_screen.dart';
 
@@ -178,7 +179,16 @@ void main() {
     });
 
     final deps = AppDependencies(tokenStorage: storage, httpClient: client, clockUtc: () => now);
-    await deps.authController.restoreSession();
+    deps.authController.selectWorkspace(
+      const TenantWorkspace(
+        membershipId: 'm-1',
+        tenantId: 'ten-a',
+        tenantSlug: 'acme-a',
+        tenantDisplayName: 'Acme A',
+        role: 'Member',
+        status: 'Active',
+      ),
+    );
 
     await tester.pumpWidget(
       MaterialApp(
