@@ -1,12 +1,43 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/components/workspace/WorkspaceContext";
+import { apiClient } from "@/lib/api-client";
 import { useAuthSession } from "./AuthSessionContext";
 
 export function AuthNavBar() {
   const { session, isAuthenticated, isBusy, logout } = useAuthSession();
+  const { selectedWorkspace } = useWorkspace();
   const router = useRouter();
+  const tenantId = selectedWorkspace?.tenantId ?? null;
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    setUnreadCount(0);
+    if (!isAuthenticated || !tenantId) {
+      return;
+    }
+
+    let cancelled = false;
+    apiClient
+      .getUnreadNotificationCount(tenantId)
+      .then((res) => {
+        if (!cancelled) {
+          setUnreadCount(res.unreadCount);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUnreadCount(0);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, tenantId]);
 
   const handleLogout = async () => {
     await logout();
@@ -38,6 +69,20 @@ export function AuthNavBar() {
               </Link>
               <Link href="/maintenance-schedules" className="text-slate-300 transition hover:text-white">
                 Preventive Maintenance
+              </Link>
+              <Link
+                href="/notifications"
+                className="inline-flex items-center gap-1.5 text-slate-300 transition hover:text-white"
+              >
+                <span>Notifications</span>
+                {unreadCount > 0 ? (
+                  <span
+                    data-testid="nav-unread-badge"
+                    className="rounded-full bg-sky-600 px-1.5 py-0.5 text-xs font-semibold text-white"
+                  >
+                    {unreadCount}
+                  </span>
+                ) : null}
               </Link>
               <Link href="/verify-email" className="text-slate-300 transition hover:text-white">
                 Verify Email

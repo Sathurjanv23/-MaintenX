@@ -1,4 +1,13 @@
 import type {
+  MarkAllNotificationsReadResponse,
+  NotificationDto,
+  NotificationPreferenceDto,
+  NotificationPreferencesResponse,
+  PagedNotificationResponse,
+  UnreadNotificationCountResponse,
+  UpdateNotificationPreferenceRequest,
+} from "./notifications-types";
+import type {
   ChangePasswordRequest,
   ConfirmEmailVerificationRequest,
   EffectiveTenantPermissionsResponse,
@@ -908,6 +917,65 @@ export class ApiClient {
     return this.request<RecordMeterReadingResponse>(
       `/api/v1/assets/${assetId}/meter-readings`,
       { method: "POST", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
+      { authenticated: true }
+    );
+  }
+
+  async getNotifications(
+    tenantId: string,
+    params?: { unreadOnly?: boolean; page?: number; pageSize?: number }
+  ): Promise<PagedNotificationResponse> {
+    const searchParams = new URLSearchParams();
+    if (params?.unreadOnly) searchParams.set("unreadOnly", "true");
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
+    const query = searchParams.toString();
+    return this.request<PagedNotificationResponse>(
+      `/api/v1/notifications${query ? `?${query}` : ""}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getUnreadNotificationCount(tenantId: string): Promise<UnreadNotificationCountResponse> {
+    return this.request<UnreadNotificationCountResponse>(
+      "/api/v1/notifications/unread-count",
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async markNotificationRead(tenantId: string, notificationId: string): Promise<NotificationDto> {
+    return this.request<NotificationDto>(
+      `/api/v1/notifications/${notificationId}/read`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async markAllNotificationsRead(tenantId: string): Promise<MarkAllNotificationsReadResponse> {
+    return this.request<MarkAllNotificationsReadResponse>(
+      "/api/v1/notifications/read-all",
+      { method: "POST", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getNotificationPreferences(tenantId: string): Promise<NotificationPreferencesResponse> {
+    return this.request<NotificationPreferencesResponse>(
+      "/api/v1/notifications/preferences",
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async updateNotificationPreference(
+    tenantId: string,
+    payload: UpdateNotificationPreferenceRequest
+  ): Promise<NotificationPreferenceDto> {
+    return this.request<NotificationPreferenceDto>(
+      "/api/v1/notifications/preferences",
+      { method: "PUT", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
       { authenticated: true }
     );
   }
