@@ -80,12 +80,20 @@ public sealed class NotificationOutboxDispatcher : INotificationOutboxDispatcher
         return await strategy.ExecuteAsync(async () =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            var pendingStatus = nameof(NotificationOutboxStatus.Pending);
+            var claimedStatus = nameof(NotificationOutboxStatus.Claimed);
+
             var candidates = await db.NotificationOutboxEvents
-                .Where(e =>
-                    (e.Status == NotificationOutboxStatus.Pending && e.NextAttemptAtUtc <= nowUtc) ||
-                    (e.Status == NotificationOutboxStatus.Claimed && e.LeaseExpiresAtUtc != null && e.LeaseExpiresAtUtc <= nowUtc))
-                .OrderBy(e => e.NextAttemptAtUtc)
-                .Take(DefaultBatchSize)
+                .FromSqlInterpolated($"""
+                    SELECT *
+                    FROM platform.notification_outbox_events
+                    WHERE (status = {pendingStatus} AND next_attempt_at_utc <= {nowUtc})
+                       OR (status = {claimedStatus} AND lease_expires_at_utc IS NOT NULL AND lease_expires_at_utc <= {nowUtc})
+                    ORDER BY next_attempt_at_utc ASC
+                    LIMIT {DefaultBatchSize}
+                    FOR UPDATE SKIP LOCKED
+                    """)
+                .IgnoreQueryFilters()
                 .ToListAsync(ct);
 
             var leaseUntil = nowUtc.AddMinutes(2);
