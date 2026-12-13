@@ -8,6 +8,8 @@ import '../assets/asset_scanner_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_models.dart';
 import '../evidence/attachment_repository.dart';
+import '../notifications/notification_inbox_screen.dart';
+import '../notifications/notification_repository.dart';
 import '../sync/outbox_store.dart';
 import '../sync/sync_center_screen.dart';
 import '../sync/sync_engine.dart';
@@ -24,6 +26,7 @@ class TechnicianDashboardScreen extends StatefulWidget {
     this.attachmentRepository,
     this.outboxStore,
     this.syncEngine,
+    this.notificationRepository,
   });
 
   final AuthController authController;
@@ -32,6 +35,7 @@ class TechnicianDashboardScreen extends StatefulWidget {
   final AttachmentRepository? attachmentRepository;
   final OutboxStore? outboxStore;
   final SyncEngine? syncEngine;
+  final NotificationRepository? notificationRepository;
 
   @override
   State<TechnicianDashboardScreen> createState() => _TechnicianDashboardScreenState();
@@ -45,6 +49,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   bool _isOffline = false;
   String? _errorMessage;
   int _lastGeneration = -1;
+  int _unreadNotifications = 0;
 
   @override
   void initState() {
@@ -68,6 +73,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
       setState(() {
         _workOrders = const <MobileWorkOrder>[];
         _errorMessage = null;
+        _unreadNotifications = 0;
       });
       if (widget.authController.selectedWorkspace != null) {
         Future<void>.microtask(_loadWorkOrders);
@@ -84,6 +90,14 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
       _isLoading = true;
       _errorMessage = null;
     });
+
+    if (widget.notificationRepository != null) {
+      widget.notificationRepository!.getUnreadCount(tenantId: ws.tenantId).then((int count) {
+        if (mounted && widget.authController.workspaceGeneration == requestGen) {
+          setState(() => _unreadNotifications = count);
+        }
+      }).catchError((_) {});
+    }
 
     try {
       final result = await widget.workOrderRepository.listWorkOrders(
@@ -162,6 +176,30 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                       ),
                     );
                   },
+                );
+              },
+            ),
+          if (widget.notificationRepository != null && ws != null)
+            IconButton(
+              tooltip: 'Notifications',
+              icon: Badge(
+                isLabelVisible: _unreadNotifications > 0,
+                label: Text('$_unreadNotifications'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NotificationInboxScreen(
+                      tenantId: ws.tenantId,
+                      notificationRepository: widget.notificationRepository!,
+                      onUnreadCountChanged: (int nextCount) {
+                        if (mounted) {
+                          setState(() => _unreadNotifications = nextCount);
+                        }
+                      },
+                    ),
+                  ),
                 );
               },
             ),
