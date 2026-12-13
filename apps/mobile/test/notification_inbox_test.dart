@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:maintenx_mobile/core/di/app_dependencies.dart';
 import 'package:maintenx_mobile/core/storage/secure_token_storage.dart';
-import 'package:maintenx_mobile/features/auth/auth_models.dart';
 import 'package:maintenx_mobile/features/dashboard/technician_dashboard_screen.dart';
 import 'package:maintenx_mobile/features/notifications/notification_inbox_screen.dart';
 

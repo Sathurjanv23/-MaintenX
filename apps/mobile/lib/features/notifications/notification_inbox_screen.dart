@@ -177,7 +177,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                         ? const EmptyStateView(
                             icon: Icons.notifications_none_rounded,
                             title: 'No notifications',
-                            subtitle: 'You are all caught up.',
+                            message: 'You are all caught up.',
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
