@@ -5,85 +5,81 @@ using Microsoft.EntityFrameworkCore;
 namespace MaintenX.Api.Application.Budgets;
 
 public sealed record CreateBudgetRequest(
-    int FiscalYear,
+    string Code,
     string Name,
-    decimal AllocatedAmount,
-    string Currency = "USD");
+    BudgetPeriodType PeriodType,
+    DateTime PeriodStartUtc,
+    DateTime PeriodEndUtc,
+    decimal TargetAmount,
+    string CurrencyCode = "USD",
+    string? Notes = null);
 
 public sealed record BudgetSummaryDto(
     Guid Id,
-    int FiscalYear,
+    string Code,
     string Name,
-    decimal AllocatedAmount,
-    decimal CommittedAmount,
-    decimal ActualSpentAmount,
-    string Currency);
+    BudgetPeriodType PeriodType,
+    DateTime PeriodStartUtc,
+    DateTime PeriodEndUtc,
+    decimal TargetAmount,
+    string CurrencyCode,
+    BudgetStatus Status);
 
 public sealed class BudgetService(MaintenXDbContext db)
 {
     public async Task<IReadOnlyList<BudgetSummaryDto>> GetBudgetsAsync(
         Guid tenantId,
-        int? fiscalYear,
         CancellationToken ct = default)
     {
-        var query = db.Set<MaintenanceBudget>()
+        return await db.Set<MaintenanceBudget>()
             .AsNoTracking()
-            .Where(b => b.TenantId == tenantId);
-
-        if (fiscalYear.HasValue)
-        {
-            query = query.Where(b => b.FiscalYear == fiscalYear.Value);
-        }
-
-        return await query
-            .OrderByDescending(b => b.FiscalYear)
-            .ThenBy(b => b.Name)
+            .Where(b => b.TenantId == tenantId)
+            .OrderByDescending(b => b.PeriodStartUtc)
+            .ThenBy(b => b.Code)
             .Select(b => new BudgetSummaryDto(
                 b.Id,
-                b.FiscalYear,
+                b.Code,
                 b.Name,
-                b.AllocatedAmount,
-                b.CommittedAmount,
-                b.ActualSpentAmount,
-                b.Currency))
+                b.PeriodType,
+                b.PeriodStartUtc,
+                b.PeriodEndUtc,
+                b.TargetAmount,
+                b.CurrencyCode,
+                b.Status))
             .ToListAsync(ct);
     }
 
     public async Task<BudgetSummaryDto> CreateBudgetAsync(
         Guid tenantId,
+        Guid ownerUserId,
         CreateBudgetRequest request,
         CancellationToken ct = default)
     {
-        if (request.AllocatedAmount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "AllocatedAmount must be non-negative.");
-        }
-
-        var budget = new MaintenanceBudget
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            FiscalYear = request.FiscalYear,
-            Name = request.Name.Trim(),
-            AllocatedAmount = request.AllocatedAmount,
-            CommittedAmount = 0m,
-            ActualSpentAmount = 0m,
-            Currency = string.IsNullOrWhiteSpace(request.Currency) ? "USD" : request.Currency.Trim().ToUpperInvariant(),
-            CreatedAtUtc = DateTime.UtcNow,
-            UpdatedAtUtc = DateTime.UtcNow
-        };
+        var budget = MaintenanceBudget.Create(
+            tenantId: tenantId,
+            code: request.Code,
+            name: request.Name,
+            periodType: request.PeriodType,
+            periodStartUtc: request.PeriodStartUtc,
+            periodEndUtc: request.PeriodEndUtc,
+            currencyCode: request.CurrencyCode,
+            targetAmount: request.TargetAmount,
+            ownerUserId: ownerUserId,
+            notes: request.Notes);
 
         db.Set<MaintenanceBudget>().Add(budget);
         await db.SaveChangesAsync(ct);
 
         return new BudgetSummaryDto(
             budget.Id,
-            budget.FiscalYear,
+            budget.Code,
             budget.Name,
-            budget.AllocatedAmount,
-            budget.CommittedAmount,
-            budget.ActualSpentAmount,
-            budget.Currency);
+            budget.PeriodType,
+            budget.PeriodStartUtc,
+            budget.PeriodEndUtc,
+            budget.TargetAmount,
+            budget.CurrencyCode,
+            budget.Status);
     }
 }
 
