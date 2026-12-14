@@ -109,7 +109,7 @@ public sealed class AnalyticsCalculatorTests
         Assert.Equal("'=CMD|'/C calc'!A0", AnalyticsCalculator.EscapeCsvCell("=CMD|'/C calc'!A0"));
         Assert.Equal("'+SUM(A1:A2)", AnalyticsCalculator.EscapeCsvCell("+SUM(A1:A2)"));
         Assert.Equal("'-1+1", AnalyticsCalculator.EscapeCsvCell("-1+1"));
-        Assert.Equal("'@HYPERLINK(\"x\")", AnalyticsCalculator.EscapeCsvCell("@HYPERLINK(\"x\")"));
+        Assert.Equal("\"'@HYPERLINK(\"\"x\"\")\"", AnalyticsCalculator.EscapeCsvCell("@HYPERLINK(\"x\")"));
         Assert.Equal("\"North, Plant\"", AnalyticsCalculator.EscapeCsvCell("North, Plant"));
     }
 }
