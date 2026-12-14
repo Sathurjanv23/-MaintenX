@@ -290,6 +290,7 @@ public sealed class InventoryService : IInventoryService
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
+            _dbContext.ChangeTracker.Clear();
             await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             var existing = await _dbContext.InventoryMovements.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.StoreId == store.Id && m.IdempotencyKey == key, ct);
@@ -341,6 +342,7 @@ public sealed class InventoryService : IInventoryService
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
+            _dbContext.ChangeTracker.Clear();
             await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             var existing = await _dbContext.InventoryMovements.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.StoreId == store.Id && m.IdempotencyKey == key, ct);
@@ -421,6 +423,7 @@ public sealed class InventoryService : IInventoryService
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
+            _dbContext.ChangeTracker.Clear();
             await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             var existingOut = await _dbContext.InventoryMovements.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.StoreId == src.Id && m.IdempotencyKey == outKey, ct);
