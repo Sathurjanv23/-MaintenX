@@ -62,7 +62,7 @@ public sealed class InventoryPersistenceIntegrationTests : IAsyncLifetime
     {
         var now = DateTime.UtcNow;
         await using var db = CreateDbContext();
-        Assert.False(await db.Database.HasPendingModelChangesAsync());
+        Assert.False(db.Database.HasPendingModelChanges());
 
         var tenantA = Tenant.Create("inv-p-a", "Inventory Persist A", TenantStatus.Active);
         var tenantB = Tenant.Create("inv-p-b", "Inventory Persist B", TenantStatus.Active);
