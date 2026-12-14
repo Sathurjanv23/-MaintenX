@@ -7,6 +7,7 @@ using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
 using MaintenX.Api.Domain.Facilities;
+using MaintenX.Api.Domain.Inventory;
 using MaintenX.Api.Domain.MaintenanceSchedules;
 using MaintenX.Api.Domain.Notifications;
 using MaintenX.Api.Domain.Tenants;
@@ -210,6 +211,12 @@ public class MaintenXDbContext : DbContext
     /// Technician team membership records database set.
     /// </summary>
     public DbSet<TechnicianTeamMember> TechnicianTeamMembers => Set<TechnicianTeamMember>();
+
+    public DbSet<SparePart> SpareParts => Set<SparePart>();
+    public DbSet<InventoryStore> InventoryStores => Set<InventoryStore>();
+    public DbSet<InventoryStockBalance> InventoryStockBalances => Set<InventoryStockBalance>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<WorkOrderPartReservation> WorkOrderPartReservations => Set<WorkOrderPartReservation>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
