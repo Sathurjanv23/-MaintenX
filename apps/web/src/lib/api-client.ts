@@ -7,6 +7,19 @@ import type {
   WorkloadAnalyticsResponse,
 } from "./analytics-types";
 import type {
+  AdjustStockRequest,
+  CreateInventoryStoreRequest,
+  CreateSparePartRequest,
+  InventoryBalanceDto,
+  InventoryMovementDto,
+  InventoryStoreDto,
+  PagedInventoryResponse,
+  ReceiveStockRequest,
+  SparePartDto,
+  TransferStockRequest,
+  TransferStockResponse,
+} from "./inventory-types";
+import type {
   MarkAllNotificationsReadResponse,
   NotificationDto,
   NotificationPreferenceDto,
@@ -1071,6 +1084,137 @@ export class ApiClient {
       throw new ApiClientError("Failed to export analytics CSV.", response.status);
     }
     return response.text();
+  }
+
+  async listSpareParts(
+    tenantId: string,
+    search?: string
+  ): Promise<PagedInventoryResponse<SparePartDto>> {
+    const q = search ? `?search=${encodeURIComponent(search)}` : "";
+    return this.request<PagedInventoryResponse<SparePartDto>>(
+      `/api/v1/inventory/parts${q}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createSparePart(
+    tenantId: string,
+    body: CreateSparePartRequest
+  ): Promise<SparePartDto> {
+    return this.request<SparePartDto>(
+      "/api/v1/inventory/parts",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async archiveSparePart(tenantId: string, partId: string): Promise<SparePartDto> {
+    return this.request<SparePartDto>(
+      `/api/v1/inventory/parts/${partId}/archive`,
+      { method: "POST", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async listInventoryStores(
+    tenantId: string,
+    siteId?: string
+  ): Promise<PagedInventoryResponse<InventoryStoreDto>> {
+    const q = siteId ? `?siteId=${encodeURIComponent(siteId)}` : "";
+    return this.request<PagedInventoryResponse<InventoryStoreDto>>(
+      `/api/v1/inventory/stores${q}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createInventoryStore(
+    tenantId: string,
+    body: CreateInventoryStoreRequest
+  ): Promise<InventoryStoreDto> {
+    return this.request<InventoryStoreDto>(
+      "/api/v1/inventory/stores",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async listInventoryBalances(
+    tenantId: string,
+    storeId?: string
+  ): Promise<PagedInventoryResponse<InventoryBalanceDto>> {
+    const q = storeId ? `?storeId=${encodeURIComponent(storeId)}` : "";
+    return this.request<PagedInventoryResponse<InventoryBalanceDto>>(
+      `/api/v1/inventory/balances${q}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async listInventoryMovements(
+    tenantId: string,
+    storeId?: string
+  ): Promise<PagedInventoryResponse<InventoryMovementDto>> {
+    const q = storeId ? `?storeId=${encodeURIComponent(storeId)}` : "";
+    return this.request<PagedInventoryResponse<InventoryMovementDto>>(
+      `/api/v1/inventory/movements${q}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async receiveInventoryStock(
+    tenantId: string,
+    body: ReceiveStockRequest
+  ): Promise<InventoryMovementDto> {
+    return this.request<InventoryMovementDto>(
+      "/api/v1/inventory/movements/receive",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async adjustInventoryStock(
+    tenantId: string,
+    body: AdjustStockRequest
+  ): Promise<InventoryMovementDto> {
+    return this.request<InventoryMovementDto>(
+      "/api/v1/inventory/movements/adjust",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async transferInventoryStock(
+    tenantId: string,
+    body: TransferStockRequest
+  ): Promise<TransferStockResponse> {
+    return this.request<TransferStockResponse>(
+      "/api/v1/inventory/movements/transfer",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
   }
 }
 
