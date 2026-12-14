@@ -28,8 +28,8 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 4A (Preventive Maintenance Scheduling & Automated Work Order Generation — FEAT-009)**: **100% COMPLETE** (merged on `main` via PR `#157`; includes `ISiteAccessEvaluator` remediation on Facilities & Assets, calendar/runtime recurrence engines, `MaintenX.Worker` polling dispatcher, `/api/v1/maintenance-schedules` REST API, and `/maintenance-schedules` Next.js UI).
 - **Milestone 3B (Flutter Mobile Technician Field App & Offline Execution — FEAT-010)**: **100% COMPLETE** (merged on `main` via PR `#181`, baseline SHA `75d0f7b64f1e1432406e6ea0ff842bd5c56da48e`).
 - **Milestone 4B (Multi-Channel Notifications — FEAT-011)**: **100% COMPLETE** (merged on `main` via PR `#194`, baseline SHA `1f7181dc215da1eee4c817717bb574cf7c87c333`).
-- **Milestone 5A (Executive SLA & Cost Analytics — FEAT-012)**: **IMPLEMENTED — AWAITING MANUAL CUMULATIVE MERGE** (`docs/012-05-final-acceptance` targeting `main`; includes `AnalyticsCalculator` deterministic metric definitions, site-filtered `AnalyticsQueryService` + `/api/v1/analytics` REST endpoints & CSV export with formula-injection neutralization, `AuditRead` cost/export RBAC, Next.js `/analytics` executive dashboard & Vitest suite, and PostgreSQL concurrency/isolation/bounds regression tests; 1,345 backend tests [868 unit + 477 integration] + 8 frontend Vitest files [21 tests] + 25 Flutter tests passing with 0 compiler warnings/errors).
-- **Milestone 5B (Vendor Collaboration Portal & Remaining SRS Gap Audit — FR-021 / FR-022)**: **PENDING** (Remaining-scope gap audit scheduled after FEAT-012 manual merge).
+- **Milestone 5A (Executive SLA & Cost Analytics — FEAT-012)**: **100% COMPLETE** (merged on `main` via PR `#199`, baseline SHA `3216570b0e009e227d89efc175dd2b0c1ea62915`, CI Run `49210335923` 4/4 PASS).
+- **Whole-Project Gap Closure & Production Readiness Audit**: Documented in [PROJECT-GAP-CLOSURE-AND-READINESS-AUDIT.md](./PROJECT-GAP-CLOSURE-AND-READINESS-AUDIT.md); all approved canonical features (`FEAT-000`–`FEAT-012`) integrated, with deferred/external prerequisites explicitly tracked.
 
 ---
 
