@@ -22,14 +22,14 @@ public sealed class InventoryModule : IModule
 
         inv.MapGet("/parts", async (
             [FromQuery] string? search,
-            [FromQuery] bool includeArchived,
-            [FromQuery] int page,
-            [FromQuery] int pageSize,
+            [FromQuery] bool? includeArchived,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
             IInventoryService service,
             HttpContext httpContext,
             CancellationToken ct) =>
             MapResult(httpContext, await service.ListPartsAsync(
-                search, includeArchived, page <= 0 ? 1 : page, pageSize <= 0 ? 50 : pageSize, ct)))
+                search, includeArchived ?? false, (page ?? 0) <= 0 ? 1 : page!.Value, (pageSize ?? 0) <= 0 ? 50 : pageSize!.Value, ct)))
             .RequireTenantPermission(PermissionCatalog.Tenant.InventoryRead);
 
         inv.MapPost("/parts", async (
@@ -50,13 +50,13 @@ public sealed class InventoryModule : IModule
 
         inv.MapGet("/stores", async (
             [FromQuery] Guid? siteId,
-            [FromQuery] int page,
-            [FromQuery] int pageSize,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
             IInventoryService service,
             HttpContext httpContext,
             CancellationToken ct) =>
             MapResult(httpContext, await service.ListStoresAsync(
-                siteId, page <= 0 ? 1 : page, pageSize <= 0 ? 50 : pageSize, ct)))
+                siteId, (page ?? 0) <= 0 ? 1 : page!.Value, (pageSize ?? 0) <= 0 ? 50 : pageSize!.Value, ct)))
             .RequireTenantPermission(PermissionCatalog.Tenant.InventoryRead);
 
         inv.MapPost("/stores", async (
@@ -70,26 +70,26 @@ public sealed class InventoryModule : IModule
         inv.MapGet("/balances", async (
             [FromQuery] Guid? storeId,
             [FromQuery] Guid? partId,
-            [FromQuery] int page,
-            [FromQuery] int pageSize,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
             IInventoryService service,
             HttpContext httpContext,
             CancellationToken ct) =>
             MapResult(httpContext, await service.ListBalancesAsync(
-                storeId, partId, page <= 0 ? 1 : page, pageSize <= 0 ? 50 : pageSize, ct)))
+                storeId, partId, (page ?? 0) <= 0 ? 1 : page!.Value, (pageSize ?? 0) <= 0 ? 50 : pageSize!.Value, ct)))
             .RequireTenantPermission(PermissionCatalog.Tenant.InventoryRead);
 
         inv.MapGet("/movements", async (
             [FromQuery] Guid? storeId,
             [FromQuery] Guid? partId,
             [FromQuery] Guid? workOrderId,
-            [FromQuery] int page,
-            [FromQuery] int pageSize,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
             IInventoryService service,
             HttpContext httpContext,
             CancellationToken ct) =>
             MapResult(httpContext, await service.ListMovementsAsync(
-                storeId, partId, workOrderId, page <= 0 ? 1 : page, pageSize <= 0 ? 50 : pageSize, ct)))
+                storeId, partId, workOrderId, (page ?? 0) <= 0 ? 1 : page!.Value, (pageSize ?? 0) <= 0 ? 50 : pageSize!.Value, ct)))
             .RequireTenantPermission(PermissionCatalog.Tenant.InventoryRead);
 
         inv.MapPost("/movements/receive", async (
