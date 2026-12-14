@@ -133,8 +133,8 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
                 return InventoryOperationResult<WorkOrderPartReservationDto>.Fail(
                     InventoryOperationErrorKind.Validation, "STORE_ARCHIVED", "Cannot reserve stock from an archived store.");
             }
-            if (store.SiteId.HasValue && !await _siteAccessEvaluator.HasSiteAccessAsync(
-                    tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, store.SiteId.Value, ct))
+            if (!await _siteAccessEvaluator.HasSiteAccessAsync(
+                    tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, store.SiteId, ct))
             {
                 return InventoryOperationResult<WorkOrderPartReservationDto>.Fail(
                     InventoryOperationErrorKind.Forbidden, "SITE_ACCESS_DENIED", "You do not have site access for this store.");
@@ -180,7 +180,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
 
             _dbContext.WorkOrderPartReservations.Add(reservation);
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                tenantId, auth.UserId!.Value, "WorkOrderPartReserved", null, reservation.Status.ToString(),
+                tenantId, auth.UserId!.Value, "WorkOrderPartReserved", string.Empty, reservation.Status.ToString(),
                 $"Reserved {reservation.ReservedQuantity} {part.Sku} from {store.Code} for {wo.ReferenceNumber}", now));
 
             await _dbContext.SaveChangesAsync(ct);
@@ -199,16 +199,13 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
         var tenantId = auth!.TenantId!.Value;
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        string key;
-        try
-        {
-            key = InventoryMovement.NormalizeIdempotencyKey(req.IdempotencyKey);
-        }
-        catch (ArgumentException ex)
+        if (string.IsNullOrWhiteSpace(req.IdempotencyKey))
         {
             return InventoryOperationResult<WorkOrderPartReservationDto>.Fail(
-                InventoryOperationErrorKind.Validation, "INVALID_IDEMPOTENCY_KEY", ex.Message);
+                InventoryOperationErrorKind.Validation, "INVALID_IDEMPOTENCY_KEY", "IdempotencyKey is required.");
         }
+
+        var key = req.IdempotencyKey.Trim();
 
         var existingMove = await _dbContext.InventoryMovements.AsNoTracking()
             .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.IdempotencyKey == key, ct);
@@ -290,6 +287,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
             }
 
             InventoryMovement movement;
+            var prevReservationStatus = reservation.Status.ToString();
             try
             {
                 reservation.Consume(req.Quantity, now);
@@ -313,7 +311,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
 
             _dbContext.InventoryMovements.Add(movement);
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                tenantId, auth.UserId!.Value, "WorkOrderPartConsumed", null, reservation.Status.ToString(),
+                tenantId, auth.UserId!.Value, "WorkOrderPartConsumed", prevReservationStatus, reservation.Status.ToString(),
                 $"Consumed {movement.Quantity} {part.Sku} (cost {movement.TotalCostSnapshot}) on {wo.ReferenceNumber}", now));
 
             await _dbContext.SaveChangesAsync(ct);
@@ -378,6 +376,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
             }
 
             var balance = await LockBalanceAsync(tenantId, reservation.StoreId, reservation.PartId, ct);
+            var prevReservationStatus = reservation.Status.ToString();
             var released = reservation.ReleaseRemaining(now);
             if (released > 0m && balance is not null)
             {
@@ -385,7 +384,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
             }
 
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                tenantId, auth.UserId!.Value, "WorkOrderPartReservationReleased", null, reservation.Status.ToString(),
+                tenantId, auth.UserId!.Value, "WorkOrderPartReservationReleased", prevReservationStatus, reservation.Status.ToString(),
                 $"Released {released} {part.Sku} reservation on {wo.ReferenceNumber}", now));
 
             await _dbContext.SaveChangesAsync(ct);
@@ -424,6 +423,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
 
         foreach (var r in activeReservations)
         {
+            var prevReservationStatus = r.Status.ToString();
             var released = r.ReleaseRemaining(utcNow);
             if (released > 0m && balanceByKey.TryGetValue((r.StoreId, r.PartId), out var bal))
             {
@@ -431,7 +431,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
             }
 
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                tenantId, actorUserId, "WorkOrderPartReservationReleased", null, r.Status.ToString(),
+                tenantId, actorUserId, "WorkOrderPartReservationReleased", prevReservationStatus, r.Status.ToString(),
                 $"Auto-released {released} reserved units for cancelled work order {workOrderId}", utcNow));
         }
     }
