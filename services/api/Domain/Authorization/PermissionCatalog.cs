@@ -54,6 +54,9 @@ public static class PermissionCatalog
         public static readonly PermissionKey MaintenanceSchedulesRead = PermissionKey.Parse("tenant.maintenance_schedules.read");
         public static readonly PermissionKey MaintenanceSchedulesManage = PermissionKey.Parse("tenant.maintenance_schedules.manage");
         public static readonly PermissionKey MeterReadingsRecord = PermissionKey.Parse("tenant.meter_readings.record");
+        public static readonly PermissionKey InventoryRead = PermissionKey.Parse("tenant.inventory.read");
+        public static readonly PermissionKey InventoryManage = PermissionKey.Parse("tenant.inventory.manage");
+        public static readonly PermissionKey InventoryAdjust = PermissionKey.Parse("tenant.inventory.adjust");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -96,7 +99,10 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.SitesAssignmentsManage, "Grant and revoke per-site access assignments for tenant members."),
             new PermissionDefinition(Tenant.MaintenanceSchedulesRead, "View preventive maintenance schedules, checklists, teams, and generation history at authorized sites."),
             new PermissionDefinition(Tenant.MaintenanceSchedulesManage, "Create, update, activate, pause, resume, and archive preventive maintenance schedules, checklists, and teams."),
-            new PermissionDefinition(Tenant.MeterReadingsRecord, "Record equipment meter readings for authorized assets.")
+            new PermissionDefinition(Tenant.MeterReadingsRecord, "Record equipment meter readings for authorized assets."),
+            new PermissionDefinition(Tenant.InventoryRead, "View spare parts catalog, authorized site stores, stock balances, and ledger movements."),
+            new PermissionDefinition(Tenant.InventoryManage, "Manage spare parts, inventory stores, receipts, transfers, and work-order reservations."),
+            new PermissionDefinition(Tenant.InventoryAdjust, "Approve and record inventory stock adjustments.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);

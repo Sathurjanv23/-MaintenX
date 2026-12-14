@@ -46,7 +46,8 @@ public class RbacDomainSecurityRegressionTests
                 perm == PermissionCatalog.Tenant.WorkOrdersCreate ||
                 perm == PermissionCatalog.Tenant.WorkOrdersComplete ||
                 perm == PermissionCatalog.Tenant.MaintenanceSchedulesRead ||
-                perm == PermissionCatalog.Tenant.MeterReadingsRecord
+                perm == PermissionCatalog.Tenant.MeterReadingsRecord ||
+                perm == PermissionCatalog.Tenant.InventoryRead
             };
         foreach (var perm in allPlatformPerms)
             yield return new object[] { TenantMembershipRole.Member, perm, false };
