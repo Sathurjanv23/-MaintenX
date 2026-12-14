@@ -215,7 +215,7 @@ public sealed class AnalyticsQueryService : IAnalyticsQueryService
                 w.ReferenceNumber,
                 w.Title,
                 w.SiteId,
-                s.SiteCode,
+                s.Code,
                 s.Name,
                 w.AssetId,
                 a != null ? a.AssetTag : null,
