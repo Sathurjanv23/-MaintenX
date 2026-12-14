@@ -1,3 +1,4 @@
+using MaintenX.Api.Application.Analytics;
 using MaintenX.Api.Application.Assets;
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
@@ -47,6 +48,9 @@ builder.Services.AddWorkOrdersModule();
 
 // 10. Preventive Maintenance Scheduling & Meter Readings Module
 builder.Services.AddMaintenanceSchedulesModule();
+
+// 11. Executive SLA & Cost Analytics Module
+builder.Services.AddAnalyticsModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
