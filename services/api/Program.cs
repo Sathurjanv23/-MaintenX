@@ -3,6 +3,7 @@ using MaintenX.Api.Application.Assets;
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities;
+using MaintenX.Api.Application.Inventory;
 using MaintenX.Api.Application.MaintenanceSchedules;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.WorkOrders;
@@ -51,6 +52,9 @@ builder.Services.AddMaintenanceSchedulesModule();
 
 // 11. Executive SLA & Cost Analytics Module
 builder.Services.AddAnalyticsModule();
+
+// 12. Spare Parts & Inventory Ledger Module
+builder.Services.AddInventoryModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()

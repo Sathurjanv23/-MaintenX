@@ -340,7 +340,7 @@ public sealed class WorkOrder : ITenantEntity
         ResolutionSummary = Site.ValidateRequiredText(resolutionSummary, MaxSummaryLength, nameof(resolutionSummary));
         LaborMinutes = laborMinutes;
         LaborCost = laborCost;
-        PartsCost = partsCost;
+        PartsCost = partsCost > 0m ? partsCost : PartsCost;
         CompletedAtUtc = timestamp;
         Status = WorkOrderStatus.PendingVerification;
         UpdatedAtUtc = timestamp;
@@ -399,6 +399,16 @@ public sealed class WorkOrder : ITenantEntity
         CancelledAtUtc = timestamp;
         Status = WorkOrderStatus.Cancelled;
         UpdatedAtUtc = timestamp;
+        Version++;
+    }
+
+    public void AddPartsCost(decimal delta, DateTime utcNow)
+    {
+        if (delta < 0m) throw new ArgumentOutOfRangeException(nameof(delta), "Parts cost delta cannot be negative.");
+        if (delta == 0m) return;
+
+        PartsCost = decimal.Round(PartsCost + delta, 4, MidpointRounding.AwayFromZero);
+        UpdatedAtUtc = Asset.EnsureUtc(utcNow);
         Version++;
     }
 }
