@@ -1554,6 +1554,124 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.Notifications.NotificationOutboxEvent", null).WithMany().HasForeignKey("TenantId", "OutboxEventId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_tenant_notif_outbox_tenant_id_outbox_event_id");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.Inventory.SparePart", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("description");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<decimal>("ReorderPoint").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("reorder_point");
+                    b.Property<string>("Sku").IsRequired().HasMaxLength(48).HasColumnType("character varying(48)").HasColumnName("sku");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("UnitOfMeasure").IsRequired().HasMaxLength(24).HasColumnType("character varying(24)").HasColumnName("unit_of_measure");
+                    b.Property<decimal>("UnitCost").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("unit_cost");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_spare_parts");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_spare_parts_tenant_id");
+                    b.HasIndex("TenantId", "Sku").IsUnique().HasDatabaseName("ix_spare_parts_tenant_sku_unique");
+                    b.ToTable("spare_parts", "platform");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Inventory.InventoryStore", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("code");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Description").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("description");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(150).HasColumnType("character varying(150)").HasColumnName("name");
+                    b.Property<Guid>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_inventory_stores");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_inventory_stores_tenant_id");
+                    b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_inventory_stores_tenant_code_unique");
+                    b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_inventory_stores_tenant_site");
+                    b.ToTable("inventory_stores", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_inventory_stores_site");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Inventory.InventoryStockBalance", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<decimal>("OnHandQuantity").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("on_hand_quantity");
+                    b.Property<Guid>("PartId").HasColumnType("uuid").HasColumnName("part_id");
+                    b.Property<decimal>("ReservedQuantity").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("reserved_quantity");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_inventory_stock_balances");
+                    b.HasIndex("TenantId", "PartId").HasDatabaseName("ix_inventory_balances_tenant_part");
+                    b.HasIndex("TenantId", "StoreId", "PartId").IsUnique().HasDatabaseName("ix_inventory_balances_tenant_store_part_unique");
+                    b.ToTable("inventory_stock_balances", "platform", t =>
+                    {
+                        t.HasCheckConstraint("ck_inventory_balances_on_hand_non_negative", "on_hand_quantity >= 0");
+                        t.HasCheckConstraint("ck_inventory_balances_reserved_le_on_hand", "reserved_quantity <= on_hand_quantity");
+                        t.HasCheckConstraint("ck_inventory_balances_reserved_non_negative", "reserved_quantity >= 0");
+                    });
+                    b.HasOne("MaintenX.Api.Domain.Inventory.SparePart", null).WithMany().HasForeignKey("TenantId", "PartId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_inventory_stock_balances_part");
+                    b.HasOne("MaintenX.Api.Domain.Inventory.InventoryStore", null).WithMany().HasForeignKey("TenantId", "StoreId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_inventory_stock_balances_store");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Inventory.InventoryMovement", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<decimal>("BalanceAfterOnHand").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("balance_after_on_hand");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("idempotency_key");
+                    b.Property<string>("MovementType").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("movement_type");
+                    b.Property<string>("Notes").HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("notes");
+                    b.Property<Guid>("PartId").HasColumnType("uuid").HasColumnName("part_id");
+                    b.Property<decimal>("Quantity").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("quantity");
+                    b.Property<Guid?>("ReversedMovementId").HasColumnType("uuid").HasColumnName("reversed_movement_id");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<decimal>("TotalCostSnapshot").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("total_cost_snapshot");
+                    b.Property<Guid?>("TransferPairId").HasColumnType("uuid").HasColumnName("transfer_pair_id");
+                    b.Property<decimal>("UnitCostSnapshot").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("unit_cost_snapshot");
+                    b.Property<Guid?>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_inventory_movements");
+                    b.HasIndex("TenantId", "PartId").HasDatabaseName("ix_inventory_movements_tenant_part");
+                    b.HasIndex("TenantId", "StoreId", "IdempotencyKey").IsUnique().HasDatabaseName("ix_inventory_movements_tenant_store_idempotency_unique");
+                    b.HasIndex("TenantId", "WorkOrderId").HasDatabaseName("ix_inventory_movements_tenant_work_order");
+                    b.ToTable("inventory_movements", "platform", t =>
+                    {
+                        t.HasCheckConstraint("ck_inventory_movements_qty_positive", "quantity > 0");
+                    });
+                    b.HasOne("MaintenX.Api.Domain.Inventory.SparePart", null).WithMany().HasForeignKey("TenantId", "PartId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_inventory_movements_part");
+                    b.HasOne("MaintenX.Api.Domain.Inventory.InventoryStore", null).WithMany().HasForeignKey("TenantId", "StoreId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_inventory_movements_store");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Inventory.WorkOrderPartReservation", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<decimal>("ConsumedQuantity").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("consumed_quantity");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<Guid>("CreatedByUserId").HasColumnType("uuid").HasColumnName("created_by_user_id");
+                    b.Property<Guid>("PartId").HasColumnType("uuid").HasColumnName("part_id");
+                    b.Property<decimal>("ReservedQuantity").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("reserved_quantity");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<decimal>("UnitCostSnapshot").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("unit_cost_snapshot");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_work_order_part_reservations");
+                    b.HasIndex("TenantId", "PartId").HasDatabaseName("ix_wo_part_res_tenant_part");
+                    b.HasIndex("TenantId", "StoreId").HasDatabaseName("ix_wo_part_res_tenant_store");
+                    b.HasIndex("TenantId", "WorkOrderId").HasDatabaseName("ix_wo_part_res_tenant_wo");
+                    b.ToTable("work_order_part_reservations", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Inventory.SparePart", null).WithMany().HasForeignKey("TenantId", "PartId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_part_res_part");
+                    b.HasOne("MaintenX.Api.Domain.Inventory.InventoryStore", null).WithMany().HasForeignKey("TenantId", "StoreId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_part_res_store");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_part_res_work_order");
+                });
+
 #pragma warning restore 612, 618
         }
     }
