@@ -180,7 +180,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
 
             _dbContext.WorkOrderPartReservations.Add(reservation);
             _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-                tenantId, auth.UserId!.Value, "WorkOrderPartReserved", string.Empty, reservation.Status.ToString(),
+                tenantId, auth.UserId!.Value, "WorkOrderPartReserved", "None", reservation.Status.ToString(),
                 $"Reserved {reservation.ReservedQuantity} {part.Sku} from {store.Code} for {wo.ReferenceNumber}", now));
 
             await _dbContext.SaveChangesAsync(ct);
