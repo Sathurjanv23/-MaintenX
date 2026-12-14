@@ -70,6 +70,9 @@ export function AuthNavBar() {
               <Link href="/maintenance-schedules" className="text-slate-300 transition hover:text-white">
                 Preventive Maintenance
               </Link>
+              <Link href="/analytics" className="text-slate-300 transition hover:text-white">
+                Analytics
+              </Link>
               <Link
                 href="/notifications"
                 className="inline-flex items-center gap-1.5 text-slate-300 transition hover:text-white"

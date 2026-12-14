@@ -1,4 +1,12 @@
 import type {
+  AnalyticsQueryParams,
+  AssetRepeatFailuresResponse,
+  CostAnalyticsResponse,
+  ExecutiveOverviewResponse,
+  SlaAnalyticsResponse,
+  WorkloadAnalyticsResponse,
+} from "./analytics-types";
+import type {
   MarkAllNotificationsReadResponse,
   NotificationDto,
   NotificationPreferenceDto,
@@ -978,6 +986,91 @@ export class ApiClient {
       { method: "PUT", headers: { "X-Tenant-Id": tenantId }, body: JSON.stringify(payload) },
       { authenticated: true }
     );
+  }
+
+  private buildAnalyticsQuery(params?: AnalyticsQueryParams): string {
+    const search = new URLSearchParams();
+    if (params?.fromUtc) search.set("fromUtc", params.fromUtc);
+    if (params?.toUtc) search.set("toUtc", params.toUtc);
+    if (params?.siteId) search.set("siteId", params.siteId);
+    if (params?.priority) search.set("priority", params.priority);
+    if (params?.category) search.set("category", params.category);
+    const qs = search.toString();
+    return qs ? `?${qs}` : "";
+  }
+
+  async getAnalyticsOverview(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<ExecutiveOverviewResponse> {
+    return this.request<ExecutiveOverviewResponse>(
+      `/api/v1/analytics/overview${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAnalyticsSla(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<SlaAnalyticsResponse> {
+    return this.request<SlaAnalyticsResponse>(
+      `/api/v1/analytics/sla${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAnalyticsCosts(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<CostAnalyticsResponse> {
+    return this.request<CostAnalyticsResponse>(
+      `/api/v1/analytics/costs${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAnalyticsWorkload(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<WorkloadAnalyticsResponse> {
+    return this.request<WorkloadAnalyticsResponse>(
+      `/api/v1/analytics/workload${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async getAnalyticsRepeatFailures(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<AssetRepeatFailuresResponse> {
+    return this.request<AssetRepeatFailuresResponse>(
+      `/api/v1/analytics/assets/repeat-failures${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async exportAnalyticsCsv(
+    tenantId: string,
+    params?: AnalyticsQueryParams
+  ): Promise<string> {
+    const token = this.authHooks?.getAccessToken();
+    const headers: Record<string, string> = { "X-Tenant-Id": tenantId };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/analytics/export.csv${this.buildAnalyticsQuery(params)}`,
+      { method: "GET", headers }
+    );
+    if (!response.ok) {
+      throw new ApiClientError("Failed to export analytics CSV.", response.status);
+    }
+    return response.text();
   }
 }
 
