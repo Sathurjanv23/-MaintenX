@@ -59,13 +59,17 @@ public sealed class BudgetService(MaintenXDbContext db)
             tenantId: tenantId,
             code: request.Code,
             name: request.Name,
+            siteId: null,
+            category: null,
+            costCenter: null,
             periodType: request.PeriodType,
             periodStartUtc: request.PeriodStartUtc,
             periodEndUtc: request.PeriodEndUtc,
             currencyCode: request.CurrencyCode,
             targetAmount: request.TargetAmount,
             ownerUserId: ownerUserId,
-            notes: request.Notes);
+            notes: request.Notes,
+            nowUtc: DateTime.UtcNow);
 
         db.Set<MaintenanceBudget>().Add(budget);
         await db.SaveChangesAsync(ct);
