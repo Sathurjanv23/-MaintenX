@@ -6,6 +6,7 @@ using MaintenX.Api.Application.Tenancy.Context;
 using MaintenX.Api.Domain.Assets;
 using MaintenX.Api.Domain.Auth;
 using MaintenX.Api.Domain.Authorization;
+using MaintenX.Api.Domain.Budgets;
 using MaintenX.Api.Domain.Facilities;
 using MaintenX.Api.Domain.Inventory;
 using MaintenX.Api.Domain.MaintenanceSchedules;
@@ -217,6 +218,8 @@ public class MaintenXDbContext : DbContext
     public DbSet<InventoryStockBalance> InventoryStockBalances => Set<InventoryStockBalance>();
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
     public DbSet<WorkOrderPartReservation> WorkOrderPartReservations => Set<WorkOrderPartReservation>();
+    public DbSet<MaintenanceBudget> MaintenanceBudgets => Set<MaintenanceBudget>();
+    public DbSet<MaintenanceBudgetRevision> MaintenanceBudgetRevisions => Set<MaintenanceBudgetRevision>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.

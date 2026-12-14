@@ -1672,6 +1672,60 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_wo_part_res_work_order");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.Budgets.MaintenanceBudget", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ApprovedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("approved_at_utc");
+                    b.Property<Guid?>("ApprovedByUserId").HasColumnType("uuid").HasColumnName("approved_by_user_id");
+                    b.Property<string>("Category").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("category");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)").HasColumnName("code");
+                    b.Property<string>("CostCenter").HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("cost_center");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("CurrencyCode").IsRequired().HasMaxLength(3).HasColumnType("character varying(3)").HasColumnName("currency_code");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)").HasColumnName("name");
+                    b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("notes");
+                    b.Property<Guid>("OwnerUserId").HasColumnType("uuid").HasColumnName("owner_user_id");
+                    b.Property<DateTime>("PeriodEndUtc").HasColumnType("timestamp with time zone").HasColumnName("period_end_utc");
+                    b.Property<DateTime>("PeriodStartUtc").HasColumnType("timestamp with time zone").HasColumnName("period_start_utc");
+                    b.Property<string>("PeriodType").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("period_type");
+                    b.Property<Guid?>("SiteId").HasColumnType("uuid").HasColumnName("site_id");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<decimal>("TargetAmount").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("target_amount");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_maintenance_budgets");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_maintenance_budgets_tenant_id");
+                    b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_maintenance_budgets_tenant_code_unique");
+                    b.HasIndex("TenantId", "SiteId").HasDatabaseName("ix_maintenance_budgets_tenant_site");
+                    b.HasIndex("TenantId", "Status", "PeriodStartUtc", "PeriodEndUtc").HasDatabaseName("ix_maintenance_budgets_tenant_status_period");
+                    b.ToTable("maintenance_budgets", "platform", t =>
+                    {
+                        t.HasCheckConstraint("ck_maintenance_budgets_period_valid", "period_end_utc > period_start_utc");
+                        t.HasCheckConstraint("ck_maintenance_budgets_target_nonnegative", "target_amount >= 0");
+                    });
+                    b.HasOne("MaintenX.Api.Domain.Facilities.Site", null).WithMany().HasForeignKey("TenantId", "SiteId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_maintenance_budgets_site");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Budgets.MaintenanceBudgetRevision", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid>("BudgetId").HasColumnType("uuid").HasColumnName("budget_id");
+                    b.Property<long>("BudgetVersion").HasColumnType("bigint").HasColumnName("budget_version");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<decimal>("NewTargetAmount").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("new_target_amount");
+                    b.Property<string>("NewStatus").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("new_status");
+                    b.Property<decimal>("PreviousTargetAmount").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("previous_target_amount");
+                    b.Property<string>("PreviousStatus").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("previous_status");
+                    b.Property<string>("Reason").IsRequired().HasMaxLength(500).HasColumnType("character varying(500)").HasColumnName("reason");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.HasKey("Id").HasName("pk_maintenance_budget_revisions");
+                    b.HasIndex("TenantId", "BudgetId", "BudgetVersion").HasDatabaseName("ix_maintenance_budget_revisions_tenant_budget_ver");
+                    b.ToTable("maintenance_budget_revisions", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Budgets.MaintenanceBudget", null).WithMany().HasForeignKey("TenantId", "BudgetId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_maintenance_budget_revisions_budget");
+                });
+
 #pragma warning restore 612, 618
         }
     }
