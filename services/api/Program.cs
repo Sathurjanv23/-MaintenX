@@ -3,6 +3,7 @@ using MaintenX.Api.Application.Assets;
 using MaintenX.Api.Application.Authorization;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities;
+using MaintenX.Api.Application.Budgets;
 using MaintenX.Api.Application.Inventory;
 using MaintenX.Api.Application.MaintenanceSchedules;
 using MaintenX.Api.Application.Tenancy;
@@ -55,6 +56,9 @@ builder.Services.AddAnalyticsModule();
 
 // 12. Spare Parts & Inventory Ledger Module
 builder.Services.AddInventoryModule();
+
+// 13. Budget Management Module
+builder.Services.AddBudgetModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
