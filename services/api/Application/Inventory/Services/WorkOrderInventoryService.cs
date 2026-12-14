@@ -402,7 +402,7 @@ public sealed class WorkOrderInventoryService : IWorkOrderInventoryService
                 SELECT * FROM platform.work_order_part_reservations
                 WHERE tenant_id = {tenantId}
                   AND work_order_id = {workOrderId}
-                  AND status IN ({(int)WorkOrderPartReservationStatus.Active}, {(int)WorkOrderPartReservationStatus.PartiallyConsumed})
+                  AND status IN ({WorkOrderPartReservationStatus.Active.ToString()}, {WorkOrderPartReservationStatus.PartiallyConsumed.ToString()})
                 ORDER BY store_id, part_id, id
                 FOR UPDATE
                 """)
