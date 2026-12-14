@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using MaintenX.Api.Application.Auth.Contracts;
+using MaintenX.Api.Application.Authorization.Contracts;
 using MaintenX.Api.Application.Facilities.Contracts;
 using MaintenX.Api.Application.Inventory.Contracts;
 using MaintenX.Api.Application.WorkOrders.Contracts;
