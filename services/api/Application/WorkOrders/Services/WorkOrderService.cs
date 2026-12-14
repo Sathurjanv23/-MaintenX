@@ -3,6 +3,7 @@ namespace MaintenX.Api.Application.WorkOrders.Services;
 using System.Data;
 using MaintenX.Api.Application.Authorization.Services;
 using MaintenX.Api.Application.Facilities.Contracts;
+using MaintenX.Api.Application.Inventory.Services;
 using MaintenX.Api.Application.Notifications.Contracts;
 using MaintenX.Api.Application.Notifications.Services;
 using MaintenX.Api.Application.WorkOrders.Contracts;
@@ -24,6 +25,7 @@ public sealed class WorkOrderService : IWorkOrderService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<WorkOrderService> _logger;
     private readonly INotificationOutboxWriter? _outboxWriter;
+    private readonly IWorkOrderInventoryService? _workOrderInventoryService;
 
     public WorkOrderService(
         MaintenXDbContext dbContext,
@@ -31,7 +33,8 @@ public sealed class WorkOrderService : IWorkOrderService
         ISiteAccessEvaluator siteAccessEvaluator,
         TimeProvider timeProvider,
         ILogger<WorkOrderService> logger,
-        INotificationOutboxWriter? outboxWriter = null)
+        INotificationOutboxWriter? outboxWriter = null,
+        IWorkOrderInventoryService? workOrderInventoryService = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _permissionEvaluator = permissionEvaluator ?? throw new ArgumentNullException(nameof(permissionEvaluator));
@@ -39,6 +42,7 @@ public sealed class WorkOrderService : IWorkOrderService
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _outboxWriter = outboxWriter;
+        _workOrderInventoryService = workOrderInventoryService;
     }
 
     private sealed record AuthContext(Guid TenantId, Guid UserId, Guid MembershipId, TenantMembershipRole Role);
@@ -1003,6 +1007,12 @@ public sealed class WorkOrderService : IWorkOrderService
             var prevStatus = wo.Status;
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             wo.Cancel(request.Reason, now);
+
+            if (_workOrderInventoryService is not null)
+            {
+                await _workOrderInventoryService.ReleaseAllActiveReservationsInCurrentTransactionAsync(
+                    ctx.TenantId, ctx.UserId, wo.Id, now, ct);
+            }
 
             _dbContext.WorkOrderHistories.Add(WorkOrderHistory.Record(
                 ctx.TenantId, wo.Id, ctx.UserId, WorkOrderAction.Cancelled,
