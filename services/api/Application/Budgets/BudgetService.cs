@@ -69,7 +69,7 @@ public sealed class BudgetService(MaintenXDbContext db)
             targetAmount: request.TargetAmount,
             ownerUserId: ownerUserId,
             notes: request.Notes,
-            nowUtc: DateTime.UtcNow);
+            DateTime.UtcNow);
 
         db.Set<MaintenanceBudget>().Add(budget);
         await db.SaveChangesAsync(ct);
