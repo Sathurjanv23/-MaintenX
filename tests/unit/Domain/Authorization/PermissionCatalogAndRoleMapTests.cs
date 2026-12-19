@@ -14,8 +14,8 @@ public class PermissionCatalogAndRoleMapTests
     public void PermissionCatalog_ContainsExpectedPlatformAndTenantCounts_WithUniqueCanonicalIds()
     {
         Assert.Equal(5, PermissionCatalog.PlatformPermissions.Count);
-        Assert.Equal(27, PermissionCatalog.TenantPermissions.Count);
-        Assert.Equal(32, PermissionCatalog.All.Count);
+        Assert.Equal(30, PermissionCatalog.TenantPermissions.Count);
+        Assert.Equal(35, PermissionCatalog.All.Count);
 
         var distinctKeys = PermissionCatalog.All.Select(d => d.Key).Distinct().ToList();
         Assert.Equal(PermissionCatalog.All.Count, distinctKeys.Count);
