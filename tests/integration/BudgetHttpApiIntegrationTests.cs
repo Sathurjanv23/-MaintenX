@@ -186,7 +186,7 @@ public sealed class BudgetHttpApiIntegrationTests : IAsyncLifetime
         var startRes = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/start", new WorkOrderActionVersionRequest(wo1Reloaded!.Version));
         startRes.EnsureSuccessStatusCode();
         wo1Reloaded = await (await _client.GetAsync($"/api/v1/work-orders/{wo1.Id}")).Content.ReadFromJsonAsync<WorkOrderResponse>();
-        var resSubmit = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/resolution",
+        var resSubmit = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/complete",
             new SubmitWorkOrderResolutionRequest("Replaced motor", 120, 300m, 0m, wo1Reloaded!.Version));
         resSubmit.EnsureSuccessStatusCode();
 
