@@ -57,6 +57,9 @@ public static class PermissionCatalog
         public static readonly PermissionKey InventoryRead = PermissionKey.Parse("tenant.inventory.read");
         public static readonly PermissionKey InventoryManage = PermissionKey.Parse("tenant.inventory.manage");
         public static readonly PermissionKey InventoryAdjust = PermissionKey.Parse("tenant.inventory.adjust");
+        public static readonly PermissionKey BudgetsRead = PermissionKey.Parse("tenant.budgets.read");
+        public static readonly PermissionKey BudgetsManage = PermissionKey.Parse("tenant.budgets.manage");
+        public static readonly PermissionKey BudgetsApprove = PermissionKey.Parse("tenant.budgets.approve");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -102,7 +105,10 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.MeterReadingsRecord, "Record equipment meter readings for authorized assets."),
             new PermissionDefinition(Tenant.InventoryRead, "View spare parts catalog, authorized site stores, stock balances, and ledger movements."),
             new PermissionDefinition(Tenant.InventoryManage, "Manage spare parts, inventory stores, receipts, transfers, and work-order reservations."),
-            new PermissionDefinition(Tenant.InventoryAdjust, "Approve and record inventory stock adjustments.")
+            new PermissionDefinition(Tenant.InventoryAdjust, "Approve and record inventory stock adjustments."),
+            new PermissionDefinition(Tenant.BudgetsRead, "View maintenance budgets, revisions, and actual-vs-target variance at authorized sites."),
+            new PermissionDefinition(Tenant.BudgetsManage, "Create, update, and close maintenance budgets within authorized scope."),
+            new PermissionDefinition(Tenant.BudgetsApprove, "Approve and activate draft maintenance budgets.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);
