@@ -66,7 +66,7 @@ public sealed class BudgetService : IBudgetService
         var normPage = Math.Max(1, page);
         var normSize = Math.Clamp(pageSize, 1, 200);
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var hasTenantWideAuthority = auth.TenantRole!.Value is TenantMembershipRole.Owner or TenantMembershipRole.Administrator;
 
@@ -128,7 +128,7 @@ public sealed class BudgetService : IBudgetService
         var accessErr = await VerifyBudgetScopeAccessAsync<BudgetSummaryDto>(auth, budget, ct);
         if (accessErr is not null) return accessErr;
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var siteCodes = await LoadSiteCodesAsync(tenantId, [budget], ct);
         var (actual, committed) = await ComputeCostsAsync(tenantId, budget, allowedSiteIds, ct);
@@ -192,7 +192,7 @@ public sealed class BudgetService : IBudgetService
 
         await _dbContext.SaveChangesAsync(ct);
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var (actual, committed) = await ComputeCostsAsync(tenantId, budget, allowedSiteIds, ct);
         return BudgetOperationResult<BudgetSummaryDto>.Success(ToDto(budget, siteCode, actual, committed));
@@ -243,7 +243,7 @@ public sealed class BudgetService : IBudgetService
 
         await _dbContext.SaveChangesAsync(ct);
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var siteCodes = await LoadSiteCodesAsync(tenantId, [budget], ct);
         var (actual, committed) = await ComputeCostsAsync(tenantId, budget, allowedSiteIds, ct);
@@ -296,7 +296,7 @@ public sealed class BudgetService : IBudgetService
 
         await _dbContext.SaveChangesAsync(ct);
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var siteCodes = await LoadSiteCodesAsync(tenantId, [budget], ct);
         var (actual, committed) = await ComputeCostsAsync(tenantId, budget, allowedSiteIds, ct);
@@ -349,7 +349,7 @@ public sealed class BudgetService : IBudgetService
 
         await _dbContext.SaveChangesAsync(ct);
 
-        var allowedSiteIds = await _siteAccessEvaluator.GetAccessibleSiteIdsAsync(
+        var allowedSiteIds = await _siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId, auth.MembershipId!.Value, auth.TenantRole!.Value, ct);
         var siteCodes = await LoadSiteCodesAsync(tenantId, [budget], ct);
         var (actual, committed) = await ComputeCostsAsync(tenantId, budget, allowedSiteIds, ct);
