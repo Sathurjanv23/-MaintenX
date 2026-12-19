@@ -179,12 +179,16 @@ public sealed class BudgetHttpApiIntegrationTests : IAsyncLifetime
         await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/parts/{res1!.Id}/consume",
             new ConsumeWorkOrderPartRequest(2m, "bdg-cons-1", null));
 
-        await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/assign", new AssignWorkOrderRequest(ownerId, wo1.Version));
         var wo1Reloaded = await (await _client.GetAsync($"/api/v1/work-orders/{wo1.Id}")).Content.ReadFromJsonAsync<WorkOrderResponse>();
-        await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/start", new WorkOrderActionVersionRequest(wo1Reloaded!.Version));
+        var assignRes = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/assign", new AssignWorkOrderRequest(ownerId, wo1Reloaded!.Version));
+        assignRes.EnsureSuccessStatusCode();
         wo1Reloaded = await (await _client.GetAsync($"/api/v1/work-orders/{wo1.Id}")).Content.ReadFromJsonAsync<WorkOrderResponse>();
-        await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/resolution",
+        var startRes = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/start", new WorkOrderActionVersionRequest(wo1Reloaded!.Version));
+        startRes.EnsureSuccessStatusCode();
+        wo1Reloaded = await (await _client.GetAsync($"/api/v1/work-orders/{wo1.Id}")).Content.ReadFromJsonAsync<WorkOrderResponse>();
+        var resSubmit = await _client.PostAsJsonAsync($"/api/v1/work-orders/{wo1.Id}/resolution",
             new SubmitWorkOrderResolutionRequest("Replaced motor", 120, 300m, 0m, wo1Reloaded!.Version));
+        resSubmit.EnsureSuccessStatusCode();
 
         // WO2: Active with 4 reserved units ($100 committed)
         var wo2 = await (await _client.PostAsJsonAsync("/api/v1/work-orders",
