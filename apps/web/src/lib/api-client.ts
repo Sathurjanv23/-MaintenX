@@ -7,6 +7,12 @@ import type {
   WorkloadAnalyticsResponse,
 } from "./analytics-types";
 import type {
+  BudgetLifecycleActionRequest,
+  BudgetSummaryDto,
+  CreateBudgetRequest,
+  PagedBudgetResponse,
+} from "./budgets-types";
+import type {
   AdjustStockRequest,
   CreateInventoryStoreRequest,
   CreateSparePartRequest,
@@ -1208,6 +1214,65 @@ export class ApiClient {
   ): Promise<TransferStockResponse> {
     return this.request<TransferStockResponse>(
       "/api/v1/inventory/movements/transfer",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async listBudgets(
+    tenantId: string,
+    siteId?: string
+  ): Promise<PagedBudgetResponse<BudgetSummaryDto>> {
+    const q = siteId ? `?siteId=${encodeURIComponent(siteId)}` : "";
+    return this.request<PagedBudgetResponse<BudgetSummaryDto>>(
+      `/api/v1/budgets${q}`,
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createBudget(
+    tenantId: string,
+    body: CreateBudgetRequest
+  ): Promise<BudgetSummaryDto> {
+    return this.request<BudgetSummaryDto>(
+      "/api/v1/budgets",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async activateBudget(
+    tenantId: string,
+    budgetId: string,
+    body: BudgetLifecycleActionRequest
+  ): Promise<BudgetSummaryDto> {
+    return this.request<BudgetSummaryDto>(
+      `/api/v1/budgets/${budgetId}/activate`,
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async closeBudget(
+    tenantId: string,
+    budgetId: string,
+    body: BudgetLifecycleActionRequest
+  ): Promise<BudgetSummaryDto> {
+    return this.request<BudgetSummaryDto>(
+      `/api/v1/budgets/${budgetId}/close`,
       {
         method: "POST",
         headers: { "X-Tenant-Id": tenantId },
