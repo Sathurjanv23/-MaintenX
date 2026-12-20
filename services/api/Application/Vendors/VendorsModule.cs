@@ -84,7 +84,7 @@ public sealed class VendorsModule : IModule
             IVendorService service,
             HttpContext httpContext,
             CancellationToken ct) =>
-            MapResult(httpContext, await service.ListPortalAssignmentsAsync(GetActorUserId(httpContext), ct)));
+            MapResult(httpContext, await service.ListPortalAssignmentsAsync(GetTenantId(httpContext), GetActorUserId(httpContext), ct)));
 
         portal.MapPost("/assignments/{assignmentId:guid}/acknowledge", async (
             Guid assignmentId,
@@ -92,7 +92,7 @@ public sealed class VendorsModule : IModule
             IVendorService service,
             HttpContext httpContext,
             CancellationToken ct) =>
-            MapResult(httpContext, await service.AcknowledgePortalAssignmentAsync(GetActorUserId(httpContext), assignmentId, req, ct)));
+            MapResult(httpContext, await service.AcknowledgePortalAssignmentAsync(GetTenantId(httpContext), GetActorUserId(httpContext), assignmentId, req, ct)));
 
         portal.MapPost("/assignments/{assignmentId:guid}/start", async (
             Guid assignmentId,
@@ -100,7 +100,7 @@ public sealed class VendorsModule : IModule
             IVendorService service,
             HttpContext httpContext,
             CancellationToken ct) =>
-            MapResult(httpContext, await service.StartPortalAssignmentAsync(GetActorUserId(httpContext), assignmentId, req, ct)));
+            MapResult(httpContext, await service.StartPortalAssignmentAsync(GetTenantId(httpContext), GetActorUserId(httpContext), assignmentId, req, ct)));
 
         portal.MapPost("/assignments/{assignmentId:guid}/complete", async (
             Guid assignmentId,
@@ -108,9 +108,15 @@ public sealed class VendorsModule : IModule
             IVendorService service,
             HttpContext httpContext,
             CancellationToken ct) =>
-            MapResult(httpContext, await service.CompletePortalAssignmentAsync(GetActorUserId(httpContext), assignmentId, req, ct)));
+            MapResult(httpContext, await service.CompletePortalAssignmentAsync(GetTenantId(httpContext), GetActorUserId(httpContext), assignmentId, req, ct)));
 
         return endpoints;
+    }
+
+    private static Guid GetTenantId(HttpContext httpContext)
+    {
+        var raw = httpContext.Request.Headers["X-Tenant-Id"].FirstOrDefault();
+        return Guid.TryParse(raw, out var id) ? id : Guid.Empty;
     }
 
     private static Guid GetActorUserId(HttpContext httpContext)

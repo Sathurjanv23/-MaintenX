@@ -23,10 +23,10 @@ public interface IVendorService
     Task<VendorOperationResult<VendorAssignmentDto>> RevokeAssignmentAsync(Guid assignmentId, CancellationToken ct = default);
 
     // Scoped External Vendor Portal operations (no TenantMembership required; authorized strictly via active VendorContactGrant)
-    Task<VendorOperationResult<IReadOnlyList<VendorAssignmentDto>>> ListPortalAssignmentsAsync(Guid actorUserId, CancellationToken ct = default);
-    Task<VendorOperationResult<VendorAssignmentDto>> AcknowledgePortalAssignmentAsync(Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default);
-    Task<VendorOperationResult<VendorAssignmentDto>> StartPortalAssignmentAsync(Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default);
-    Task<VendorOperationResult<VendorAssignmentDto>> CompletePortalAssignmentAsync(Guid actorUserId, Guid assignmentId, VendorPortalCompleteRequest req, CancellationToken ct = default);
+    Task<VendorOperationResult<IReadOnlyList<VendorAssignmentDto>>> ListPortalAssignmentsAsync(Guid tenantId, Guid actorUserId, CancellationToken ct = default);
+    Task<VendorOperationResult<VendorAssignmentDto>> AcknowledgePortalAssignmentAsync(Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default);
+    Task<VendorOperationResult<VendorAssignmentDto>> StartPortalAssignmentAsync(Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default);
+    Task<VendorOperationResult<VendorAssignmentDto>> CompletePortalAssignmentAsync(Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalCompleteRequest req, CancellationToken ct = default);
 }
 
 public sealed class VendorService : IVendorService
@@ -280,17 +280,16 @@ public sealed class VendorService : IVendorService
     }
 
     public async Task<VendorOperationResult<IReadOnlyList<VendorAssignmentDto>>> ListPortalAssignmentsAsync(
-        Guid actorUserId, CancellationToken ct = default)
+        Guid tenantId, Guid actorUserId, CancellationToken ct = default)
     {
-        var tenantId = _tenantContextAccessor.Current?.TenantId;
-        if (!tenantId.HasValue || actorUserId == Guid.Empty)
+        if (tenantId == Guid.Empty || actorUserId == Guid.Empty)
         {
             return VendorOperationResult<IReadOnlyList<VendorAssignmentDto>>.Fail(
-                VendorOperationErrorKind.Unauthorized, "UNAUTHORIZED", "Authentication and tenant context are required.");
+                VendorOperationErrorKind.Unauthorized, "UNAUTHORIZED", "Authentication and X-Tenant-Id header are required.");
         }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId.Value, actorUserId, now, ct);
+        var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId, actorUserId, now, ct);
         if (activeVendorIds.Count == 0)
         {
             return VendorOperationResult<IReadOnlyList<VendorAssignmentDto>>.Fail(
@@ -301,7 +300,7 @@ public sealed class VendorService : IVendorService
             from a in _dbContext.VendorWorkOrderAssignments.AsNoTracking()
             join v in _dbContext.VendorOrganizations.AsNoTracking() on a.VendorOrganizationId equals v.Id
             join w in _dbContext.WorkOrders.AsNoTracking() on a.WorkOrderId equals w.Id
-            where a.TenantId == tenantId.Value
+            where a.TenantId == tenantId
                 && activeVendorIds.Contains(a.VendorOrganizationId)
                 && a.Status != VendorAssignmentStatus.Revoked
             orderby a.AssignedAtUtc descending
@@ -316,16 +315,17 @@ public sealed class VendorService : IVendorService
     }
 
     public Task<VendorOperationResult<VendorAssignmentDto>> AcknowledgePortalAssignmentAsync(
-        Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default) =>
-        MutatePortalAssignmentAsync(actorUserId, assignmentId, (a, now) => a.Acknowledge(req.Notes, now), "VendorAssignmentAcknowledged", ct);
+        Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default) =>
+        MutatePortalAssignmentAsync(tenantId, actorUserId, assignmentId, (a, now) => a.Acknowledge(req.Notes, now), "VendorAssignmentAcknowledged", ct);
 
     public Task<VendorOperationResult<VendorAssignmentDto>> StartPortalAssignmentAsync(
-        Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default) =>
-        MutatePortalAssignmentAsync(actorUserId, assignmentId, (a, now) => a.StartWork(req.Notes, now), "VendorAssignmentStarted", ct);
+        Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalActionRequest req, CancellationToken ct = default) =>
+        MutatePortalAssignmentAsync(tenantId, actorUserId, assignmentId, (a, now) => a.StartWork(req.Notes, now), "VendorAssignmentStarted", ct);
 
     public Task<VendorOperationResult<VendorAssignmentDto>> CompletePortalAssignmentAsync(
-        Guid actorUserId, Guid assignmentId, VendorPortalCompleteRequest req, CancellationToken ct = default) =>
+        Guid tenantId, Guid actorUserId, Guid assignmentId, VendorPortalCompleteRequest req, CancellationToken ct = default) =>
         MutatePortalAssignmentAsync(
+            tenantId,
             actorUserId,
             assignmentId,
             (a, now) => a.SubmitCompletion(req.InvoiceReference, req.InvoiceAmount, req.Notes, now),
@@ -333,21 +333,21 @@ public sealed class VendorService : IVendorService
             ct);
 
     private async Task<VendorOperationResult<VendorAssignmentDto>> MutatePortalAssignmentAsync(
+        Guid tenantId,
         Guid actorUserId,
         Guid assignmentId,
         Action<VendorWorkOrderAssignment, DateTime> mutate,
         string auditAction,
         CancellationToken ct)
     {
-        var tenantId = _tenantContextAccessor.Current?.TenantId;
-        if (!tenantId.HasValue || actorUserId == Guid.Empty)
+        if (tenantId == Guid.Empty || actorUserId == Guid.Empty)
         {
             return VendorOperationResult<VendorAssignmentDto>.Fail(
-                VendorOperationErrorKind.Unauthorized, "UNAUTHORIZED", "Authentication and tenant context are required.");
+                VendorOperationErrorKind.Unauthorized, "UNAUTHORIZED", "Authentication and X-Tenant-Id header are required.");
         }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId.Value, actorUserId, now, ct);
+        var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId, actorUserId, now, ct);
         if (activeVendorIds.Count == 0)
         {
             return VendorOperationResult<VendorAssignmentDto>.Fail(
@@ -355,7 +355,7 @@ public sealed class VendorService : IVendorService
         }
 
         var assignment = await _dbContext.VendorWorkOrderAssignments
-            .FirstOrDefaultAsync(a => a.TenantId == tenantId.Value && a.Id == assignmentId, ct);
+            .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == assignmentId, ct);
         if (assignment is null || !activeVendorIds.Contains(assignment.VendorOrganizationId))
         {
             return VendorOperationResult<VendorAssignmentDto>.Fail(
@@ -377,11 +377,11 @@ public sealed class VendorService : IVendorService
         }
 
         _dbContext.TenantAuditEvents.Add(TenantAuditEvent.Create(
-            tenantId.Value, actorUserId, auditAction, prev, assignment.Status.ToString(),
+            tenantId, actorUserId, auditAction, prev, assignment.Status.ToString(),
             $"Vendor portal action {auditAction} on assignment {assignment.Id}", now));
 
         await _dbContext.SaveChangesAsync(ct);
-        return await LoadAssignmentDtoAsync(tenantId.Value, assignment.Id, ct);
+        return await LoadAssignmentDtoAsync(tenantId, assignment.Id, ct);
     }
 
     private async Task<List<Guid>> GetActiveVendorIdsForUserAsync(
