@@ -50,7 +50,9 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.InventoryAdjust,
             PermissionCatalog.Tenant.BudgetsRead,
             PermissionCatalog.Tenant.BudgetsManage,
-            PermissionCatalog.Tenant.BudgetsApprove
+            PermissionCatalog.Tenant.BudgetsApprove,
+            PermissionCatalog.Tenant.VendorsRead,
+            PermissionCatalog.Tenant.VendorsManage
         };
 
         var administratorPermissions = new[]
@@ -82,7 +84,9 @@ public static class TenantRolePermissionMap
             PermissionCatalog.Tenant.InventoryAdjust,
             PermissionCatalog.Tenant.BudgetsRead,
             PermissionCatalog.Tenant.BudgetsManage,
-            PermissionCatalog.Tenant.BudgetsApprove
+            PermissionCatalog.Tenant.BudgetsApprove,
+            PermissionCatalog.Tenant.VendorsRead,
+            PermissionCatalog.Tenant.VendorsManage
         };
 
         var memberPermissions = new[]
