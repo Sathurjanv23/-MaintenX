@@ -289,6 +289,7 @@ public sealed class VendorService : IVendorService
         }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
+        using var _ = _dbContext.CreatePrivilegedTenantBypassScope("Scoped vendor portal access");
         var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId, actorUserId, now, ct);
         if (activeVendorIds.Count == 0)
         {
@@ -347,6 +348,7 @@ public sealed class VendorService : IVendorService
         }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
+        using var _ = _dbContext.CreatePrivilegedTenantBypassScope("Scoped vendor portal access");
         var activeVendorIds = await GetActiveVendorIdsForUserAsync(tenantId, actorUserId, now, ct);
         if (activeVendorIds.Count == 0)
         {
