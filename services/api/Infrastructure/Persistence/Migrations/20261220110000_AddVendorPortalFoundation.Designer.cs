@@ -12,7 +12,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MaintenX.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(MaintenXDbContext))]
-    [DbContext(typeof(MaintenXDbContext))]
     [Migration("20261220110000_AddVendorPortalFoundation")]
     partial class AddVendorPortalFoundation
     {
