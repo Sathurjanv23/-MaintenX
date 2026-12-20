@@ -145,10 +145,10 @@ public sealed class VendorHttpApiIntegrationTests : IAsyncLifetime
         await _client.PostAsJsonAsync($"/api/v1/vendors/{vB.Id}/assignments",
             new AssignWorkOrderToVendorRequest(wo2!.Id, 300m));
 
-        // External Vendor A has NO TenantMembership -> denied internal endpoints
+        // External Vendor A has NO TenantMembership -> tenant middleware returns 404 NotFound (anti-enumeration)
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", vendorAToken);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync("/api/v1/work-orders")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync("/api/v1/vendors")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/v1/work-orders")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/v1/vendors")).StatusCode);
 
         // Vendor A sees ONLY its own assignment
         var listA = await (await _client.GetAsync("/api/v1/vendor-portal/assignments")).Content.ReadFromJsonAsync<List<VendorAssignmentDto>>();
