@@ -1760,6 +1760,7 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
                     b.HasKey("Id").HasName("pk_vendor_contact_grants");
                     b.HasIndex("TenantId", "UserId", "VendorOrganizationId").HasDatabaseName("ix_vendor_contact_grants_tenant_user_vendor");
+                    b.HasIndex("TenantId", "VendorOrganizationId").HasDatabaseName("ix_vendor_contact_grants_tenant_vendor");
                     b.ToTable("vendor_contact_grants", "platform");
                     b.HasOne("MaintenX.Api.Domain.Vendors.VendorOrganization", null).WithMany().HasForeignKey("TenantId", "VendorOrganizationId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_vendor_contact_grants_vendor");
                 });

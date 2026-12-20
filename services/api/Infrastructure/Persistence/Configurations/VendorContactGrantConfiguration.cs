@@ -26,6 +26,9 @@ public sealed class VendorContactGrantConfiguration : IEntityTypeConfiguration<V
         builder.HasIndex(g => new { g.TenantId, g.UserId, g.VendorOrganizationId })
             .HasDatabaseName("ix_vendor_contact_grants_tenant_user_vendor");
 
+        builder.HasIndex(g => new { g.TenantId, g.VendorOrganizationId })
+            .HasDatabaseName("ix_vendor_contact_grants_tenant_vendor");
+
         builder.HasOne<VendorOrganization>()
             .WithMany()
             .HasForeignKey(g => new { g.TenantId, g.VendorOrganizationId })

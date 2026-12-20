@@ -118,6 +118,12 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "user_id", "vendor_organization_id" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_vendor_contact_grants_tenant_vendor",
+                schema: "platform",
+                table: "vendor_contact_grants",
+                columns: new[] { "tenant_id", "vendor_organization_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_vendor_wo_assign_tenant_vendor_wo",
                 schema: "platform",
                 table: "vendor_work_order_assignments",
