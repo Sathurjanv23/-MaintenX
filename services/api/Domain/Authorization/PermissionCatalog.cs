@@ -60,6 +60,8 @@ public static class PermissionCatalog
         public static readonly PermissionKey BudgetsRead = PermissionKey.Parse("tenant.budgets.read");
         public static readonly PermissionKey BudgetsManage = PermissionKey.Parse("tenant.budgets.manage");
         public static readonly PermissionKey BudgetsApprove = PermissionKey.Parse("tenant.budgets.approve");
+        public static readonly PermissionKey VendorsRead = PermissionKey.Parse("tenant.vendors.read");
+        public static readonly PermissionKey VendorsManage = PermissionKey.Parse("tenant.vendors.manage");
     }
 
     private static readonly ImmutableArray<PermissionDefinition> _allDefinitions;
@@ -108,7 +110,9 @@ public static class PermissionCatalog
             new PermissionDefinition(Tenant.InventoryAdjust, "Approve and record inventory stock adjustments."),
             new PermissionDefinition(Tenant.BudgetsRead, "View maintenance budgets, revisions, and actual-vs-target variance at authorized sites."),
             new PermissionDefinition(Tenant.BudgetsManage, "Create, update, and close maintenance budgets within authorized scope."),
-            new PermissionDefinition(Tenant.BudgetsApprove, "Approve and activate draft maintenance budgets.")
+            new PermissionDefinition(Tenant.BudgetsApprove, "Approve and activate draft maintenance budgets."),
+            new PermissionDefinition(Tenant.VendorsRead, "View tenant vendor directory, scoped contact grants, and vendor work-order assignments."),
+            new PermissionDefinition(Tenant.VendorsManage, "Onboard vendors, grant/revoke external vendor contact access, and assign/revoke vendor work orders.")
         };
 
         var dict = new Dictionary<PermissionKey, PermissionDefinition>(definitions.Length);
