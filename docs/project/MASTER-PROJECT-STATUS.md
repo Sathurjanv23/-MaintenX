@@ -30,7 +30,8 @@ The system is constructed as a **Modular Monolith** using ASP.NET Core on .NET 1
 - **Milestone 4B (Multi-Channel Notifications — FEAT-011)**: **100% COMPLETE** (merged on `main` via PR `#194`, baseline SHA `1f7181dc215da1eee4c817717bb574cf7c87c333`).
 - **Milestone 5A (Executive SLA & Cost Analytics — FEAT-012)**: **100% COMPLETE** (merged on `main` via PR `#199`, baseline SHA `3216570b0e009e227d89efc175dd2b0c1ea62915`, CI Run `49210335923` 4/4 PASS).
 - **Whole-Project Gap Closure & Production Readiness Audit**: Documented in [PROJECT-GAP-CLOSURE-AND-READINESS-AUDIT.md](./PROJECT-GAP-CLOSURE-AND-READINESS-AUDIT.md); all approved canonical features (`FEAT-000`–`FEAT-012`) integrated, with deferred/external prerequisites explicitly tracked.
-- **Phase 2 Package P2-30 (Spare Parts & Inventory Management — FR-016)**: **IMPLEMENTED — Awaiting Manual Cumulative Merge** ([P2-30-SPARE-PARTS-INVENTORY-COMPLETION-REPORT.md](../features/P2-30-SPARE-PARTS-INVENTORY-COMPLETION-REPORT.md)).
+- **Phase 2 Package P2-30 (Spare Parts & Inventory Management — FR-016)**: **100% COMPLETE** (merged on `main` via PR `#209`, SHA `5af7551b3204caadcd57b80ecf15cb398e394f4e`, [P2-30-SPARE-PARTS-INVENTORY-COMPLETION-REPORT.md](../features/P2-30-SPARE-PARTS-INVENTORY-COMPLETION-REPORT.md)).
+- **Phase 2 Package P2-31 (Maintenance Budget Management — FR-020)**: **IMPLEMENTED — Awaiting Manual Cumulative Merge** ([P2-31-BUDGET-MANAGEMENT-COMPLETION-REPORT.md](../features/P2-31-BUDGET-MANAGEMENT-COMPLETION-REPORT.md)).
 
 ---
 
