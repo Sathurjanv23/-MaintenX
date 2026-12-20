@@ -1726,6 +1726,72 @@ namespace MaintenX.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("MaintenX.Api.Domain.Budgets.MaintenanceBudget", null).WithMany().HasForeignKey("TenantId", "BudgetId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_maintenance_budget_revisions_budget");
                 });
 
+            modelBuilder.Entity("MaintenX.Api.Domain.Vendors.VendorOrganization", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)").HasColumnName("code");
+                    b.Property<string>("ContactEmail").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("contact_email");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)").HasColumnName("name");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<string>("TradeSpecialty").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)").HasColumnName("trade_specialty");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_vendor_organizations");
+                    b.HasAlternateKey("TenantId", "Id").HasName("ak_vendor_organizations_tenant_id");
+                    b.HasIndex("TenantId", "Code").IsUnique().HasDatabaseName("ix_vendor_organizations_tenant_code_unique");
+                    b.ToTable("vendor_organizations", "platform");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Vendors.VendorContactGrant", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("ExpiresAtUtc").HasColumnType("timestamp with time zone").HasColumnName("expires_at_utc");
+                    b.Property<DateTime>("GrantedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("granted_at_utc");
+                    b.Property<Guid>("GrantedByUserId").HasColumnType("uuid").HasColumnName("granted_by_user_id");
+                    b.Property<DateTime?>("RevokedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("revoked_at_utc");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<Guid>("UserId").HasColumnType("uuid").HasColumnName("user_id");
+                    b.Property<Guid>("VendorOrganizationId").HasColumnType("uuid").HasColumnName("vendor_organization_id");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.HasKey("Id").HasName("pk_vendor_contact_grants");
+                    b.HasIndex("TenantId", "UserId", "VendorOrganizationId").HasDatabaseName("ix_vendor_contact_grants_tenant_user_vendor");
+                    b.ToTable("vendor_contact_grants", "platform");
+                    b.HasOne("MaintenX.Api.Domain.Vendors.VendorOrganization", null).WithMany().HasForeignKey("TenantId", "VendorOrganizationId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_vendor_contact_grants_vendor");
+                });
+
+            modelBuilder.Entity("MaintenX.Api.Domain.Vendors.VendorWorkOrderAssignment", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                    b.Property<DateTime?>("AcknowledgedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("acknowledged_at_utc");
+                    b.Property<DateTime>("AssignedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("assigned_at_utc");
+                    b.Property<Guid>("AssignedByUserId").HasColumnType("uuid").HasColumnName("assigned_by_user_id");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("completed_at_utc");
+                    b.Property<decimal?>("InvoiceAmount").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("invoice_amount");
+                    b.Property<string>("InvoiceReference").HasMaxLength(80).HasColumnType("character varying(80)").HasColumnName("invoice_reference");
+                    b.Property<decimal?>("QuoteAmount").HasPrecision(18, 4).HasColumnType("numeric(18,4)").HasColumnName("quote_amount");
+                    b.Property<DateTime?>("RevokedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("revoked_at_utc");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<Guid>("TenantId").HasColumnType("uuid").HasColumnName("tenant_id");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<Guid>("VendorOrganizationId").HasColumnType("uuid").HasColumnName("vendor_organization_id");
+                    b.Property<string>("VendorNotes").HasMaxLength(1000).HasColumnType("character varying(1000)").HasColumnName("vendor_notes");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("version");
+                    b.Property<Guid>("WorkOrderId").HasColumnType("uuid").HasColumnName("work_order_id");
+                    b.HasKey("Id").HasName("pk_vendor_work_order_assignments");
+                    b.HasIndex("TenantId", "VendorOrganizationId", "WorkOrderId").HasDatabaseName("ix_vendor_wo_assign_tenant_vendor_wo");
+                    b.HasIndex("TenantId", "WorkOrderId").HasDatabaseName("ix_vendor_wo_assign_tenant_wo");
+                    b.ToTable("vendor_work_order_assignments", "platform", t =>
+                    {
+                        t.HasCheckConstraint("ck_vendor_wo_assign_invoice_nonnegative", "invoice_amount IS NULL OR invoice_amount >= 0");
+                        t.HasCheckConstraint("ck_vendor_wo_assign_quote_nonnegative", "quote_amount IS NULL OR quote_amount >= 0");
+                    });
+                    b.HasOne("MaintenX.Api.Domain.Vendors.VendorOrganization", null).WithMany().HasForeignKey("TenantId", "VendorOrganizationId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_vendor_wo_assign_vendor");
+                    b.HasOne("MaintenX.Api.Domain.WorkOrders.WorkOrder", null).WithMany().HasForeignKey("TenantId", "WorkOrderId").HasPrincipalKey("TenantId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_vendor_wo_assign_work_order");
+                });
+
 #pragma warning restore 612, 618
         }
     }

@@ -12,6 +12,7 @@ using MaintenX.Api.Domain.Inventory;
 using MaintenX.Api.Domain.MaintenanceSchedules;
 using MaintenX.Api.Domain.Notifications;
 using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Domain.Vendors;
 using MaintenX.Api.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -220,6 +221,9 @@ public class MaintenXDbContext : DbContext
     public DbSet<WorkOrderPartReservation> WorkOrderPartReservations => Set<WorkOrderPartReservation>();
     public DbSet<MaintenanceBudget> MaintenanceBudgets => Set<MaintenanceBudget>();
     public DbSet<MaintenanceBudgetRevision> MaintenanceBudgetRevisions => Set<MaintenanceBudgetRevision>();
+    public DbSet<VendorOrganization> VendorOrganizations => Set<VendorOrganization>();
+    public DbSet<VendorContactGrant> VendorContactGrants => Set<VendorContactGrant>();
+    public DbSet<VendorWorkOrderAssignment> VendorWorkOrderAssignments => Set<VendorWorkOrderAssignment>();
 
     /// <summary>
     /// Currently resolved tenant identifier from the request scope, or null if uncontexted.
