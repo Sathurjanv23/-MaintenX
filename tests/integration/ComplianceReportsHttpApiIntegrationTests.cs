@@ -49,8 +49,8 @@ public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
 
         var slug = $"reports-{Guid.NewGuid():N}"[..28];
         var tenant = Tenant.Create(
-            $"Reports Tenant {Guid.NewGuid():N}"[..28],
             slug,
+            $"Reports Tenant {Guid.NewGuid():N}"[..28],
             TenantStatus.Active);
         _dbContext!.Tenants.Add(tenant);
         await _dbContext.SaveChangesAsync();
