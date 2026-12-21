@@ -39,8 +39,6 @@ public sealed record ComplianceAssetRow(
 public sealed record ComplianceBudgetRow(
     Guid Id,
     string Name,
-    decimal AllocatedAmount,
-    decimal SpentAmount,
     Guid? SiteId);
 
 public interface IComplianceReportsService
@@ -127,8 +125,6 @@ public sealed class ComplianceReportsService(
             .Select(b => new ComplianceBudgetRow(
                 b.Id,
                 b.Name,
-                b.AllocatedAmount,
-                b.SpentAmount,
                 b.SiteId))
             .ToListAsync(cancellationToken);
 
@@ -196,13 +192,11 @@ public sealed class ComplianceReportsService(
 
         var budgetSheet = new ExcelXlsxBuilder.WorksheetData(
             "Budgets",
-            ["Id", "Name", "AllocatedAmount", "SpentAmount", "SiteId"],
+            ["Id", "Name", "SiteId"],
             data.Budgets.Select(b => (IReadOnlyList<string>)
             [
                 b.Id.ToString(),
                 b.Name,
-                b.AllocatedAmount.ToString("F2", CultureInfo.InvariantCulture),
-                b.SpentAmount.ToString("F2", CultureInfo.InvariantCulture),
                 b.SiteId?.ToString() ?? string.Empty
             ]).ToList());
 
@@ -245,7 +239,7 @@ public sealed class ComplianceReportsService(
             lines.Add("Budgets:");
             foreach (var b in data.Budgets.Take(20))
             {
-                lines.Add($"- {b.Name}: Allocated {b.AllocatedAmount:F2}, Spent {b.SpentAmount:F2}");
+                lines.Add($"- {b.Name} (Site: {b.SiteId?.ToString() ?? "Tenant-wide"})");
             }
         }
 

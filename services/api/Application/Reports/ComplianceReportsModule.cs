@@ -39,8 +39,7 @@ public sealed class ReportsModule : IModule
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "maintenx-compliance-report.xlsx");
         })
-        .RequireTenantPermission(PermissionCatalog.Tenant.AuditRead)
-        .RequireRateLimiting(TenancyRateLimitPolicies.TenantPolicy);
+        .RequireTenantPermission(PermissionCatalog.Tenant.AuditRead);
 
         group.MapGet("/compliance/export.pdf", async (
             IComplianceReportsService service,
@@ -52,8 +51,7 @@ public sealed class ReportsModule : IModule
                 "application/pdf",
                 "maintenx-compliance-report.pdf");
         })
-        .RequireTenantPermission(PermissionCatalog.Tenant.AuditRead)
-        .RequireRateLimiting(TenancyRateLimitPolicies.TenantPolicy);
+        .RequireTenantPermission(PermissionCatalog.Tenant.AuditRead);
 
         return endpoints;
     }
