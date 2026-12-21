@@ -130,6 +130,34 @@ export default function AnalyticsPage() {
     }
   };
 
+  const handleExportCompliance = async (format: "xlsx" | "pdf") => {
+    if (!tenantId || !canViewCosts) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const blob =
+        format === "xlsx"
+          ? await apiClient.exportComplianceXlsx(tenantId)
+          : await apiClient.exportCompliancePdf(tenantId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `maintenx-compliance-report.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : `Failed to export ${format.toUpperCase()} report.`
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <AuthGuard>
       <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
@@ -143,14 +171,32 @@ export default function AnalyticsPage() {
             </p>
           </div>
           {tenantId && canViewCosts ? (
-            <button
-              type="button"
-              disabled={exporting || loading}
-              onClick={handleExportCsv}
-              className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
-            >
-              {exporting ? "Exporting..." : "Export CSV"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={exporting || loading}
+                onClick={handleExportCsv}
+                className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+              >
+                {exporting ? "Exporting..." : "Export CSV"}
+              </button>
+              <button
+                type="button"
+                disabled={exporting || loading}
+                onClick={() => void handleExportCompliance("xlsx")}
+                className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              >
+                Export Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                disabled={exporting || loading}
+                onClick={() => void handleExportCompliance("pdf")}
+                className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
+              >
+                Export PDF
+              </button>
+            </div>
           ) : null}
         </div>
 

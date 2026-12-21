@@ -1098,6 +1098,38 @@ export class ApiClient {
     return response.text();
   }
 
+  async exportComplianceXlsx(tenantId: string): Promise<Blob> {
+    const token = this.authHooks?.getAccessToken();
+    const headers: Record<string, string> = { "X-Tenant-Id": tenantId };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/reports/compliance/export.xlsx`,
+      { method: "GET", headers }
+    );
+    if (!response.ok) {
+      throw new ApiClientError("Failed to export compliance Excel report.", response.status);
+    }
+    return response.blob();
+  }
+
+  async exportCompliancePdf(tenantId: string): Promise<Blob> {
+    const token = this.authHooks?.getAccessToken();
+    const headers: Record<string, string> = { "X-Tenant-Id": tenantId };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/reports/compliance/export.pdf`,
+      { method: "GET", headers }
+    );
+    if (!response.ok) {
+      throw new ApiClientError("Failed to export compliance PDF report.", response.status);
+    }
+    return response.blob();
+  }
+
   async listSpareParts(
     tenantId: string,
     search?: string
