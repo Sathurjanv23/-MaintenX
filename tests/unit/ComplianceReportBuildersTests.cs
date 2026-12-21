@@ -33,10 +33,10 @@ public sealed class ComplianceReportBuildersTests
         using var reader = new StreamReader(sheetEntry!.Open(), Encoding.UTF8);
         var xml = reader.ReadToEnd();
 
-        Assert.Contains("'=CMD|'/C calc'!A0", xml);
-        Assert.Contains("'+1234", xml);
-        Assert.Contains("'-SUM(A1:A2)", xml);
-        Assert.Contains("'@evil", xml);
+        Assert.Contains("&apos;=CMD|&apos;/C calc&apos;!A0", xml);
+        Assert.Contains("&apos;+1234", xml);
+        Assert.Contains("&apos;-SUM(A1:A2)", xml);
+        Assert.Contains("&apos;@evil", xml);
         Assert.Contains("Normal Title", xml);
     }
 
