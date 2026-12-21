@@ -1,7 +1,7 @@
 using System.Globalization;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.WorkOrders.Services;
-using MaintenX.Api.Domain.Tenancy;
+using MaintenX.Api.Domain.Tenants;
 using MaintenX.Api.Domain.WorkOrders;
 using MaintenX.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -54,7 +54,7 @@ public interface IComplianceReportsService
 
 public sealed class ComplianceReportsService(
     MaintenXDbContext dbContext,
-    ITenantExecutionContext tenantExecutionContext,
+    ITenantContext tenantExecutionContext,
     ISiteAccessEvaluator siteAccessEvaluator) : IComplianceReportsService
 {
     public async Task<ComplianceReportData> GetComplianceReportDataAsync(CancellationToken cancellationToken)
