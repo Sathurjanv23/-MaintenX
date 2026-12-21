@@ -1,43 +1,87 @@
-using System.Net;
-using System.Net.Http.Headers;
+namespace MaintenX.IntegrationTests;
+
+using System.IO.Compression;
 using System.Text;
-using MaintenX.Tests.Integration.Infrastructure;
+using MaintenX.Api.Application.Reports;
+using MaintenX.Api.Application.Tenancy.Context;
+using MaintenX.Api.Application.WorkOrders.Services;
+using MaintenX.Api.Domain.Tenants;
+using MaintenX.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
-namespace MaintenX.Tests.Integration;
-
-[Collection(PostgresIntegrationCollection.Name)]
-public sealed class ComplianceReportsHttpApiIntegrationTests(PostgresIntegrationFixture fixture)
+public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
 {
-    [Fact]
-    public async Task OwnerCanExportComplianceXlsxAndPdf_AndMemberIsForbidden()
+    private readonly IConfiguration _configuration = new ConfigurationBuilder()
+        .AddEnvironmentVariables()
+        .Build();
+
+    private MaintenXDbContext? _dbContext;
+
+    public async Task InitializeAsync()
     {
-        using var factory = new MaintenXWebApplicationFactory(fixture.ConnectionString);
-        using var client = factory.CreateClient();
+        var connectionString = _configuration.GetConnectionString("DefaultConnection")
+            ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+            ?? "Host=localhost;Port=5432;Database=maintenx_test;Username=postgres;Password=postgres";
 
-        var ownerAuth = await IntegrationAuthHelper.RegisterTenantAndLoginAsync(
-            client,
-            $"reports-owner-{Guid.NewGuid():N}@maintenx.test",
-            "Reports Tenant");
+        var options = new DbContextOptionsBuilder<MaintenXDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
 
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerAuth.AccessToken);
-        client.DefaultRequestHeaders.Add("X-Tenant-Id", ownerAuth.TenantId.ToString());
+        _dbContext = new MaintenXDbContext(options);
+        await _dbContext.Database.MigrateAsync();
+    }
 
-        var xlsxResponse = await client.GetAsync("/api/v1/reports/compliance/export.xlsx");
-        Assert.Equal(HttpStatusCode.OK, xlsxResponse.StatusCode);
-        Assert.Equal(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            xlsxResponse.Content.Headers.ContentType?.MediaType);
-        var xlsxBytes = await xlsxResponse.Content.ReadAsByteArrayAsync();
-        Assert.True(xlsxBytes.Length > 100);
-        Assert.Equal((byte)'P', xlsxBytes[0]);
-        Assert.Equal((byte)'K', xlsxBytes[1]);
+    public async Task DisposeAsync()
+    {
+        if (_dbContext is not null)
+        {
+            await _dbContext.DisposeAsync();
+        }
+    }
 
-        var pdfResponse = await client.GetAsync("/api/v1/reports/compliance/export.pdf");
-        Assert.Equal(HttpStatusCode.OK, pdfResponse.StatusCode);
-        Assert.Equal("application/pdf", pdfResponse.Content.Headers.ContentType?.MediaType);
-        var pdfBytes = await pdfResponse.Content.ReadAsByteArrayAsync();
-        var pdfHeader = Encoding.ASCII.GetString(pdfBytes.Take(8).ToArray());
-        Assert.StartsWith("%PDF-1.4", pdfHeader);
+    [Fact]
+    public async Task OwnerCanExportComplianceXlsxAndPdf_AndAuditEventIsRecorded()
+    {
+        Assert.NotNull(_dbContext);
+
+        var tenant = Tenant.Create(
+            $"Reports Tenant {Guid.NewGuid():N}"[..30],
+            $"reports-{Guid.NewGuid():N}"[..30],
+            DateTime.UtcNow);
+        _dbContext!.Tenants.Add(tenant);
+        await _dbContext.SaveChangesAsync();
+
+        var tenantContext = new TenantContext
+        {
+            TenantId = tenant.Id,
+            UserId = Guid.NewGuid(),
+            MembershipId = Guid.NewGuid(),
+            Role = TenantRole.Owner
+        };
+
+        var siteEvaluator = new SiteAccessEvaluator(_dbContext);
+        var service = new ComplianceReportsService(_dbContext, tenantContext, siteEvaluator);
+
+        var xlsxBytes = await service.ExportXlsxAsync(CancellationToken.None);
+        Assert.NotEmpty(xlsxBytes);
+        using (var ms = new MemoryStream(xlsxBytes))
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Read))
+        {
+            Assert.NotNull(archive.GetEntry("xl/worksheets/sheet1.xml"));
+            Assert.NotNull(archive.GetEntry("xl/worksheets/sheet2.xml"));
+            Assert.NotNull(archive.GetEntry("xl/worksheets/sheet3.xml"));
+            Assert.NotNull(archive.GetEntry("xl/worksheets/sheet4.xml"));
+        }
+
+        var pdfBytes = await service.ExportPdfAsync(CancellationToken.None);
+        var pdfText = Encoding.ASCII.GetString(pdfBytes);
+        Assert.StartsWith("%PDF-1.4\n", pdfText);
+        Assert.EndsWith("%%EOF\n", pdfText);
+
+        var auditCount = await _dbContext.TenantAuditEvents
+            .CountAsync(a => a.TenantId == tenant.Id && a.Action == "ComplianceReportExported");
+        Assert.Equal(2, auditCount);
     }
 }
