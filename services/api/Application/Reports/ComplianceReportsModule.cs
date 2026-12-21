@@ -1,6 +1,6 @@
-using MaintenX.Api.Application.Modules;
 using MaintenX.Api.Application.Tenancy;
-using MaintenX.Core.Domain.Tenancy;
+using MaintenX.Api.Common.Modules;
+using MaintenX.Api.Domain.Authorization;
 
 namespace MaintenX.Api.Application.Reports;
 
@@ -16,7 +16,7 @@ public static class ReportsModuleExtensions
 
 public sealed class ReportsModule : IModule
 {
-    public IServiceCollection RegisterModule(IServiceCollection services)
+    public IServiceCollection RegisterModule(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IComplianceReportsService, ComplianceReportsService>();
         return services;

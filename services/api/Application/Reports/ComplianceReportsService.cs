@@ -1,9 +1,9 @@
 using System.Globalization;
 using MaintenX.Api.Application.Tenancy;
 using MaintenX.Api.Application.WorkOrders.Services;
-using MaintenX.Core.Domain.Tenancy;
-using MaintenX.Core.Domain.WorkOrders;
-using MaintenX.Infrastructure.Persistence;
+using MaintenX.Api.Domain.Tenancy;
+using MaintenX.Api.Domain.WorkOrders;
+using MaintenX.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace MaintenX.Api.Application.Reports;
