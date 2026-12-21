@@ -7,6 +7,12 @@ import type {
   WorkloadAnalyticsResponse,
 } from "./analytics-types";
 import type {
+  CreateVendorRequest,
+  PagedVendorResponse,
+  VendorAssignmentDto,
+  VendorDto,
+} from "./vendors-types";
+import type {
   BudgetLifecycleActionRequest,
   BudgetSummaryDto,
   CreateBudgetRequest,
@@ -1277,6 +1283,72 @@ export class ApiClient {
         method: "POST",
         headers: { "X-Tenant-Id": tenantId },
         body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async listVendors(tenantId: string): Promise<PagedVendorResponse<VendorDto>> {
+    return this.request<PagedVendorResponse<VendorDto>>(
+      "/api/v1/vendors",
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async createVendor(tenantId: string, body: CreateVendorRequest): Promise<VendorDto> {
+    return this.request<VendorDto>(
+      "/api/v1/vendors",
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify(body),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async listVendorPortalAssignments(tenantId: string): Promise<VendorAssignmentDto[]> {
+    return this.request<VendorAssignmentDto[]>(
+      "/api/v1/vendor-portal/assignments",
+      { method: "GET", headers: { "X-Tenant-Id": tenantId } },
+      { authenticated: true }
+    );
+  }
+
+  async acknowledgeVendorAssignment(
+    tenantId: string,
+    assignmentId: string,
+    notes?: string
+  ): Promise<VendorAssignmentDto> {
+    return this.request<VendorAssignmentDto>(
+      `/api/v1/vendor-portal/assignments/${assignmentId}/acknowledge`,
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify({ notes: notes ?? null }),
+      },
+      { authenticated: true }
+    );
+  }
+
+  async completeVendorAssignment(
+    tenantId: string,
+    assignmentId: string,
+    invoiceReference?: string,
+    invoiceAmount?: number,
+    notes?: string
+  ): Promise<VendorAssignmentDto> {
+    return this.request<VendorAssignmentDto>(
+      `/api/v1/vendor-portal/assignments/${assignmentId}/complete`,
+      {
+        method: "POST",
+        headers: { "X-Tenant-Id": tenantId },
+        body: JSON.stringify({
+          invoiceReference: invoiceReference ?? null,
+          invoiceAmount: invoiceAmount ?? null,
+          notes: notes ?? null,
+        }),
       },
       { authenticated: true }
     );
