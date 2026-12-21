@@ -2,6 +2,7 @@ namespace MaintenX.IntegrationTests;
 
 using System.IO.Compression;
 using System.Text;
+using MaintenX.Api.Application.Assets.Contracts;
 using MaintenX.Api.Application.Reports;
 using MaintenX.Api.Application.Tenancy.Context;
 using MaintenX.Api.Application.WorkOrders.Services;
@@ -46,23 +47,26 @@ public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
     {
         Assert.NotNull(_dbContext);
 
+        var slug = $"reports-{Guid.NewGuid():N}"[..28];
         var tenant = Tenant.Create(
-            $"Reports Tenant {Guid.NewGuid():N}"[..30],
-            $"reports-{Guid.NewGuid():N}"[..30],
+            $"Reports Tenant {Guid.NewGuid():N}"[..28],
+            slug,
+            TenantStatus.Active,
             DateTime.UtcNow);
         _dbContext!.Tenants.Add(tenant);
         await _dbContext.SaveChangesAsync();
 
-        var tenantContext = new TenantContext
-        {
-            TenantId = tenant.Id,
-            UserId = Guid.NewGuid(),
-            MembershipId = Guid.NewGuid(),
-            Role = TenantRole.Owner
-        };
+        var tenantContext = new TenantContext(
+            tenant.Id,
+            tenant.Slug,
+            tenant.DisplayName,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            TenantMembershipRole.Owner,
+            TenantMembershipStatus.Active,
+            DateTime.UtcNow);
 
-        var siteEvaluator = new SiteAccessEvaluator(_dbContext);
-        var service = new ComplianceReportsService(_dbContext, tenantContext, siteEvaluator);
+        var service = new ComplianceReportsService(_dbContext, tenantContext, new OwnerSiteAccessEvaluator());
 
         var xlsxBytes = await service.ExportXlsxAsync(CancellationToken.None);
         Assert.NotEmpty(xlsxBytes);
@@ -83,5 +87,14 @@ public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
         var auditCount = await _dbContext.TenantAuditEvents
             .CountAsync(a => a.TenantId == tenant.Id && a.Action == "ComplianceReportExported");
         Assert.Equal(2, auditCount);
+    }
+
+    private sealed class OwnerSiteAccessEvaluator : ISiteAccessEvaluator
+    {
+        public Task<bool> HasSiteAccessAsync(Guid tenantId, Guid membershipId, TenantMembershipRole role, Guid siteId, CancellationToken cancellationToken = default)
+            => Task.FromResult(true);
+
+        public Task<IReadOnlySet<Guid>?> GetAuthorizedSiteIdsAsync(Guid tenantId, Guid membershipId, TenantMembershipRole role, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlySet<Guid>?>(null);
     }
 }
