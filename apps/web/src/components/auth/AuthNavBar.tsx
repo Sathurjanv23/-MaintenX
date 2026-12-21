@@ -76,6 +76,9 @@ export function AuthNavBar() {
               <Link href="/budgets" className="text-slate-300 transition hover:text-white">
                 Budgets
               </Link>
+              <Link href="/vendors" className="text-slate-300 transition hover:text-white">
+                Vendors
+              </Link>
               <Link href="/analytics" className="text-slate-300 transition hover:text-white">
                 Analytics
               </Link>
