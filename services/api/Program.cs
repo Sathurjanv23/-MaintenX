@@ -7,6 +7,7 @@ using MaintenX.Api.Application.Budgets;
 using MaintenX.Api.Application.Inventory;
 using MaintenX.Api.Application.MaintenanceSchedules;
 using MaintenX.Api.Application.Tenancy;
+using MaintenX.Api.Application.Vendors;
 using MaintenX.Api.Application.WorkOrders;
 using MaintenX.Api.Common.Errors;
 using MaintenX.Api.Common.Health;
@@ -59,6 +60,9 @@ builder.Services.AddInventoryModule();
 
 // 13. Budget Management Module
 builder.Services.AddBudgetModule();
+
+// 14. Scoped Vendor Management Portal Module
+builder.Services.AddVendorModule();
 
 // 6. Health Checks
 builder.Services.AddHealthChecks()
