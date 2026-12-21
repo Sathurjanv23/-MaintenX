@@ -96,5 +96,14 @@ public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
 
         public Task<IReadOnlySet<Guid>?> GetAuthorizedSiteIdsAsync(Guid tenantId, Guid membershipId, TenantMembershipRole role, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlySet<Guid>?>(null);
+
+        public Task<AssetOperationResult<IReadOnlyList<SiteAssignmentResponse>>> ListSiteAssignmentsAsync(Guid? membershipId, Guid? siteId, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
+
+        public Task<AssetOperationResult<SiteAssignmentResponse>> GrantSiteAssignmentAsync(GrantSiteAssignmentRequest request, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
+
+        public Task<AssetOperationResult<bool>> RevokeSiteAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
     }
 }
