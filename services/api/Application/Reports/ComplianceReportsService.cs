@@ -27,7 +27,6 @@ public sealed record ComplianceWorkOrderRow(
     string Priority,
     Guid SiteId,
     DateTime CreatedAtUtc,
-    DateTime? DueAtUtc,
     DateTime? CompletedAtUtc);
 
 public sealed record ComplianceAssetRow(
@@ -35,13 +34,11 @@ public sealed record ComplianceAssetRow(
     string AssetTag,
     string Name,
     string Status,
-    Guid SiteId,
-    decimal? ReplacementCost);
+    Guid SiteId);
 
 public sealed record ComplianceBudgetRow(
     Guid Id,
     string Name,
-    int FiscalYear,
     decimal AllocatedAmount,
     decimal SpentAmount,
     Guid? SiteId);
@@ -60,10 +57,9 @@ public sealed class ComplianceReportsService(
 {
     public async Task<ComplianceReportData> GetComplianceReportDataAsync(CancellationToken cancellationToken)
     {
-        var tenantId = tenantExecutionContext.TenantId
-            ?? throw new InvalidOperationException("Tenant context is required.");
-        var membershipId = tenantExecutionContext.MembershipId ?? Guid.Empty;
-        var role = tenantExecutionContext.Role ?? TenantRole.Member;
+        var tenantId = tenantExecutionContext.TenantId;
+        var membershipId = tenantExecutionContext.MembershipId;
+        var role = tenantExecutionContext.Role;
 
         var authorizedSites = await siteAccessEvaluator.GetAuthorizedSiteIdsAsync(
             tenantId,
@@ -74,7 +70,7 @@ public sealed class ComplianceReportsService(
         var tenantName = await dbContext.Tenants
             .AsNoTracking()
             .Where(t => t.Id == tenantId)
-            .Select(t => t.Name)
+            .Select(t => t.DisplayName)
             .FirstOrDefaultAsync(cancellationToken) ?? tenantId.ToString();
 
         var woQuery = dbContext.WorkOrders
@@ -95,7 +91,6 @@ public sealed class ComplianceReportsService(
                 w.Priority.ToString(),
                 w.SiteId,
                 w.CreatedAtUtc,
-                w.DueAtUtc,
                 w.CompletedAtUtc))
             .ToListAsync(cancellationToken);
 
@@ -115,8 +110,7 @@ public sealed class ComplianceReportsService(
                 a.AssetTag,
                 a.Name,
                 a.Status.ToString(),
-                a.SiteId,
-                a.ReplacementCost))
+                a.SiteId))
             .ToListAsync(cancellationToken);
 
         var budgetQuery = dbContext.MaintenanceBudgets
@@ -128,13 +122,11 @@ public sealed class ComplianceReportsService(
         }
 
         var budgets = await budgetQuery
-            .OrderByDescending(b => b.FiscalYear)
-            .ThenBy(b => b.Name)
+            .OrderBy(b => b.Name)
             .Take(200)
             .Select(b => new ComplianceBudgetRow(
                 b.Id,
                 b.Name,
-                b.FiscalYear,
                 b.AllocatedAmount,
                 b.SpentAmount,
                 b.SiteId))
@@ -142,14 +134,8 @@ public sealed class ComplianceReportsService(
 
         var now = DateTime.UtcNow;
         int completedCount = workOrders.Count(w =>
-            w.Status == WorkOrderStatus.Completed.ToString() ||
             w.Status == WorkOrderStatus.Closed.ToString());
-        int overdueCount = workOrders.Count(w =>
-            w.DueAtUtc.HasValue &&
-            w.DueAtUtc.Value < now &&
-            w.Status != WorkOrderStatus.Completed.ToString() &&
-            w.Status != WorkOrderStatus.Closed.ToString() &&
-            w.Status != WorkOrderStatus.Cancelled.ToString());
+        int overdueCount = 0;
 
         return new ComplianceReportData(
             tenantId,
@@ -184,7 +170,7 @@ public sealed class ComplianceReportsService(
 
         var woSheet = new ExcelXlsxBuilder.WorksheetData(
             "WorkOrders",
-            ["Id", "Title", "Status", "Priority", "SiteId", "CreatedAtUtc", "DueAtUtc", "CompletedAtUtc"],
+            ["Id", "Title", "Status", "Priority", "SiteId", "CreatedAtUtc", "CompletedAtUtc"],
             data.WorkOrders.Select(w => (IReadOnlyList<string>)
             [
                 w.Id.ToString(),
@@ -193,31 +179,28 @@ public sealed class ComplianceReportsService(
                 w.Priority,
                 w.SiteId.ToString(),
                 w.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
-                w.DueAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 w.CompletedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty
             ]).ToList());
 
         var assetSheet = new ExcelXlsxBuilder.WorksheetData(
             "Assets",
-            ["Id", "AssetTag", "Name", "Status", "SiteId", "ReplacementCost"],
+            ["Id", "AssetTag", "Name", "Status", "SiteId"],
             data.Assets.Select(a => (IReadOnlyList<string>)
             [
                 a.Id.ToString(),
                 a.AssetTag,
                 a.Name,
                 a.Status,
-                a.SiteId.ToString(),
-                a.ReplacementCost?.ToString("F2", CultureInfo.InvariantCulture) ?? string.Empty
+                a.SiteId.ToString()
             ]).ToList());
 
         var budgetSheet = new ExcelXlsxBuilder.WorksheetData(
             "Budgets",
-            ["Id", "Name", "FiscalYear", "AllocatedAmount", "SpentAmount", "SiteId"],
+            ["Id", "Name", "AllocatedAmount", "SpentAmount", "SiteId"],
             data.Budgets.Select(b => (IReadOnlyList<string>)
             [
                 b.Id.ToString(),
                 b.Name,
-                b.FiscalYear.ToString(CultureInfo.InvariantCulture),
                 b.AllocatedAmount.ToString("F2", CultureInfo.InvariantCulture),
                 b.SpentAmount.ToString("F2", CultureInfo.InvariantCulture),
                 b.SiteId?.ToString() ?? string.Empty
@@ -262,7 +245,7 @@ public sealed class ComplianceReportsService(
             lines.Add("Budgets:");
             foreach (var b in data.Budgets.Take(20))
             {
-                lines.Add($"- FY{b.FiscalYear} {b.Name}: Allocated {b.AllocatedAmount:F2}, Spent {b.SpentAmount:F2}");
+                lines.Add($"- {b.Name}: Allocated {b.AllocatedAmount:F2}, Spent {b.SpentAmount:F2}");
             }
         }
 
@@ -271,7 +254,7 @@ public sealed class ComplianceReportsService(
 
     private async Task RecordExportAuditAsync(Guid tenantId, string format, CancellationToken cancellationToken)
     {
-        var actorUserId = tenantExecutionContext.UserId ?? Guid.Empty;
+        var actorUserId = tenantExecutionContext.UserId;
         var auditEvent = TenantAuditEvent.Create(
             tenantId,
             actorUserId,
