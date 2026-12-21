@@ -103,7 +103,7 @@ public sealed class ComplianceReportsHttpApiIntegrationTests : IAsyncLifetime
         public Task<AssetOperationResult<SiteAssignmentResponse>> GrantSiteAssignmentAsync(GrantSiteAssignmentRequest request, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
 
-        public Task<AssetOperationResult<bool>> RevokeSiteAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default)
+        public Task<AssetOperationResult<SiteAssignmentResponse>> RevokeSiteAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default)
             => throw new NotImplementedException();
     }
 }
