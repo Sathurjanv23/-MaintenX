@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: maintenx-staging-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD is required}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-maintenx_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD is required}
+      POSTGRES_APP_DB: ${POSTGRES_APP_DB:-maintenx_staging}
+    volumes:
+      - staging_postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-postgres} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - maintenx-staging-net
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    container_name: maintenx-staging-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?ConnectionStrings__DefaultConnection is required}
+      Jwt__Issuer: ${Jwt__Issuer:?Jwt__Issuer is required}
+      Jwt__Audience: ${Jwt__Audience:?Jwt__Audience is required}
+      Jwt__KeyId: ${Jwt__KeyId:-staging-key-v1}
+      Jwt__SigningKey: ${Jwt__SigningKey:?Jwt__SigningKey is required}
+      Cors__AllowedOrigins__0: ${STAGING_WEB_ORIGIN:?STAGING_WEB_ORIGIN is required}
+      TrustedProxies__KnownProxies: ${TrustedProxies__KnownProxies:-172.16.0.0/12}
+      TrustedProxies__ForwardLimit: 1
+      TestDatabase__AllowProvisioning: "false"
+    networks:
+      - maintenx-staging-net
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+    container_name: maintenx-staging-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+    networks:
+      - maintenx-staging-net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: maintenx-staging-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      STAGING_DOMAIN: ${STAGING_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - maintenx-staging-net
+
+networks:
+  maintenx-staging-net:
+    driver: bridge
+
+volumes:
+  staging_postgres_data:
+  caddy_data:
+  caddy_config:
