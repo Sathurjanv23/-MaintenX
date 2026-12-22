@@ -1,0 +1,11 @@
+{$STAGING_DOMAIN:localhost} {
+    encode gzip
+
+    handle /api/* {
+        reverse_proxy api:5000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
