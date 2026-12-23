@@ -49,6 +49,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
     container_name: maintenx-staging-web
     restart: unless-stopped
     depends_on:
